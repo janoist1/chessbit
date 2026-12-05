@@ -1,0 +1,392 @@
+{
+  "version": 1,
+  "author": "chessbit",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "chip-74hc165",
+      "id": "u1",
+      "top": 0,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "b1",
+      "top": 10,
+      "left": 180,
+      "attrs": {
+        "color": "green",
+        "label": "sq1"
+      }
+    },
+    {
+      "type": "chip-74hc165",
+      "id": "u2",
+      "top": 90,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "b2",
+      "top": 100,
+      "left": 180,
+      "attrs": {
+        "color": "green",
+        "label": "sq2"
+      }
+    },
+    {
+      "type": "chip-74hc165",
+      "id": "u3",
+      "top": 180,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "b3",
+      "top": 190,
+      "left": 180,
+      "attrs": {
+        "color": "green",
+        "label": "sq3"
+      }
+    },
+    {
+      "type": "chip-74hc165",
+      "id": "u4",
+      "top": 270,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "b4",
+      "top": 280,
+      "left": 180,
+      "attrs": {
+        "color": "green",
+        "label": "sq4"
+      }
+    },
+    {
+      "type": "chip-74hc165",
+      "id": "u5",
+      "top": 360,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "b5",
+      "top": 370,
+      "left": 180,
+      "attrs": {
+        "color": "green",
+        "label": "sq5"
+      }
+    },
+    {
+      "type": "chip-74hc165",
+      "id": "u6",
+      "top": 450,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "b6",
+      "top": 460,
+      "left": 180,
+      "attrs": {
+        "color": "green",
+        "label": "sq6"
+      }
+    },
+    {
+      "type": "chip-74hc165",
+      "id": "u7",
+      "top": 540,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "b7",
+      "top": 550,
+      "left": 180,
+      "attrs": {
+        "color": "green",
+        "label": "sq7"
+      }
+    },
+    {
+      "type": "chip-74hc165",
+      "id": "u8",
+      "top": 630,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "b8",
+      "top": 640,
+      "left": 180,
+      "attrs": {
+        "color": "green",
+        "label": "sq8"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:GPIO18",
+      "u1:CP",
+      "green",
+      []
+    ],
+    [
+      "esp:GPIO5",
+      "u1:PL",
+      "gold",
+      []
+    ],
+    [
+      "u1:D7",
+      "b1:1.l",
+      "violet",
+      []
+    ],
+    [
+      "b1:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:GPIO18",
+      "u2:CP",
+      "green",
+      []
+    ],
+    [
+      "esp:GPIO5",
+      "u2:PL",
+      "gold",
+      []
+    ],
+    [
+      "u2:D7",
+      "b2:1.l",
+      "violet",
+      []
+    ],
+    [
+      "b2:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:GPIO18",
+      "u3:CP",
+      "green",
+      []
+    ],
+    [
+      "esp:GPIO5",
+      "u3:PL",
+      "gold",
+      []
+    ],
+    [
+      "u3:D7",
+      "b3:1.l",
+      "violet",
+      []
+    ],
+    [
+      "b3:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:GPIO18",
+      "u4:CP",
+      "green",
+      []
+    ],
+    [
+      "esp:GPIO5",
+      "u4:PL",
+      "gold",
+      []
+    ],
+    [
+      "u4:D7",
+      "b4:1.l",
+      "violet",
+      []
+    ],
+    [
+      "b4:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:GPIO18",
+      "u5:CP",
+      "green",
+      []
+    ],
+    [
+      "esp:GPIO5",
+      "u5:PL",
+      "gold",
+      []
+    ],
+    [
+      "u5:D7",
+      "b5:1.l",
+      "violet",
+      []
+    ],
+    [
+      "b5:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:GPIO18",
+      "u6:CP",
+      "green",
+      []
+    ],
+    [
+      "esp:GPIO5",
+      "u6:PL",
+      "gold",
+      []
+    ],
+    [
+      "u6:D7",
+      "b6:1.l",
+      "violet",
+      []
+    ],
+    [
+      "b6:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:GPIO18",
+      "u7:CP",
+      "green",
+      []
+    ],
+    [
+      "esp:GPIO5",
+      "u7:PL",
+      "gold",
+      []
+    ],
+    [
+      "u7:D7",
+      "b7:1.l",
+      "violet",
+      []
+    ],
+    [
+      "b7:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:GPIO18",
+      "u8:CP",
+      "green",
+      []
+    ],
+    [
+      "esp:GPIO5",
+      "u8:PL",
+      "gold",
+      []
+    ],
+    [
+      "u8:D7",
+      "b8:1.l",
+      "violet",
+      []
+    ],
+    [
+      "b8:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "u1:Q7",
+      "esp:GPIO19",
+      "blue",
+      []
+    ],
+    [
+      "u1:DS",
+      "u2:Q7",
+      "blue",
+      []
+    ],
+    [
+      "u2:DS",
+      "u3:Q7",
+      "blue",
+      []
+    ],
+    [
+      "u3:DS",
+      "u4:Q7",
+      "blue",
+      []
+    ],
+    [
+      "u4:DS",
+      "u5:Q7",
+      "blue",
+      []
+    ],
+    [
+      "u5:DS",
+      "u6:Q7",
+      "blue",
+      []
+    ],
+    [
+      "u6:DS",
+      "u7:Q7",
+      "blue",
+      []
+    ],
+    [
+      "u7:DS",
+      "u8:Q7",
+      "blue",
+      []
+    ]
+  ]
+}

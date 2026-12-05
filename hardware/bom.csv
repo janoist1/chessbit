@@ -1,0 +1,21 @@
+Build,Ref,Qty per unit,Qty per 8x8 board,Value / Type,Package,MPN,LCSC,Approx unit price USD (qty 100),Notes
+node,U1,1,64,Hall switch omnipolar push-pull,SOT-23,DRV5032FADBZR,C140921,0.18,"Active-low on field; buy ~70 for spares"
+node,U2,1,64,8-bit PISO shift register,SOIC-16,74HC165D-653 (Nexperia),C5613,0.06,"Only D7 used; D0-D6 + CE grounded on-board"
+node,C1-C2,2,128,100 nF X7R 16V,0603,CL10B104KB8NNNC,C1591,0.004,Decoupling
+node,C3,1,64,1 uF X5R 50V,0603,CGA0603X5R105K500JT (HRE),C6119852,0.006,"Bulk per node (sensor sample pulses); THIS is what was ordered and is in hand (200 pcs) -- the Samsung CL10A105KP8NNNC / C15849 originally specified was out of stock at order time and is an alternate only"
+node,R1,1,64,100 kOhm 1%,0603,0603WAF1003T5E,C25803,0.002,DS pull-down; last node needs no jumper
+node,J1-J2,2,-,5-pos solder pads (2.54 mm),THT,-,-,0,"Bare pads for soldered wires; optional 1x5 pin header fits"
+node,H1-H2,2,128,M2 mounting hole,2.2 mm PTH,-,-,0,"Use NYLON screws or foam tape - steel near the sensor distorts the field"
+node,PCB,1,64,"chessbit node v1, 2-layer FR4 1.6 mm HASL",24x24 mm,-,-,"~0.10 (JLCPCB qty 70, panelized)","One design fits every board size; order ~70"
+node,Wire,-,"~12 m","Hookup wire AWG 24-26, 5 colors",-,-,-,~5.00,"63 hops x 5 wires x ~pitch length + slack; twist CLK with a GND spare if runs get long"
+strip,U1-U8,8,64,Hall switch omnipolar push-pull,SOT-23,DRV5032FADBZR,C140921,0.18,Same sensor as the node build
+strip,U9,1,8,8-bit PISO shift register,SOIC-16,74HC165D-653 (Nexperia),C5613,0.06,CE tied to GND on-board
+strip,C1-C9,9,72,100 nF X7R 16V,0603,CL10B104KB8NNNC,C1591,0.004,Decoupling at every sensor and register VCC
+strip,C10,1,8,10 uF X5R 10V,0805,CL21A106KPFNNNE,C15850,0.02,Bulk per strip
+strip,R1,1,8,100 kOhm 1%,0603,0603WAF1003T5E,C25803,0.002,Pull-down on chain DATA_IN
+strip,J1-J2,2,16,JST XH 6-pin side entry,S6B-XH-A(LF)(SN),S6B-XH-A(LF)(SN),C160404,0.10,"Verify LCSC code at order: 6-pin S6B, not 5-pin S5B (C263757)"
+strip,PCB,1,8,"chessbit strip v1, 2-layer FR4 1.6 mm HASL",per pitch 40-57 mm,-,-,"~1.40 (JLCPCB qty 10)","One gerber set per square pitch"
+strip,Cable,7,8,"JST XH 6P double-ended, same-direction, pre-crimped, 10-15 cm",XH 2.54,-,-,0.50,Strip-to-strip hops
+both,MCU,-,1,ESP32 DevKitC (WROOM-32),devkit,-,-,4.00,"MicroPython >= 1.22; 47-100 Ohm series resistor on CLK and LOAD at the ESP32 end"
+both,Magnet,-,"32 + 8 spare","NdFeB disc 8x3 mm N42/N45, axial",8x3 mm,S-08-03-N (supermagnete),-,0.40,"HU: MagnetPlanet.hu / Neomagnet.hu ~91-119 Ft/db; 6x3 N42 for <=45 mm squares; 10x3 N42 or routed pockets for >10 mm wood"
+both,Carrier,-,1,"MDF/plywood sheet 4-6 mm, cut to under-board cavity",-,-,-,-,"Nodes/strips fixed at exact square pitch; 1 mm foam tape to the board underside"

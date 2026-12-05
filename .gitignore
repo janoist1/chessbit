@@ -1,0 +1,23 @@
+# build artifacts (regenerable via the Makefile)
+/build/
+*.rpt
+__pycache__/
+*.pyc
+
+# KiCad backups / session files
+*-bak
+*.kicad_pcb-bak
+*.kicad_sch-bak
+fp-info-cache
+*.kicad_prl
+
+/logs/
+
+# private commercial records (order numbers, invoices, tracking)
+*.local.md
+
+# macOS
+.DS_Store
+
+# local Claude Code session settings (reveals the local tool setup)
+.claude/settings.local.json

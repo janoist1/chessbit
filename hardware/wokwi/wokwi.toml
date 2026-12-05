@@ -1,0 +1,16 @@
+# Wokwi project config for the VS Code Wokwi extension / wokwi-cli.
+#
+# MicroPython image is not checked in (it is a large prebuilt binary).
+# Fetch an ESP32 MicroPython build and point `firmware` at it, e.g.:
+#   https://micropython.org/download/ESP32_GENERIC/
+# The browser route (wokwi.com) needs none of this -- see README.md.
+
+[wokwi]
+version = 1
+firmware = "esp32-micropython.bin"
+elf = "esp32-micropython.elf"
+
+# Custom parallel-in / serial-out register used for every node.
+[[chip]]
+name = "74hc165"
+cpath = "chip-74hc165.chip.c"

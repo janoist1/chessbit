@@ -1,0 +1,8 @@
+{
+  "name": "74hc165",
+  "author": "chessbit",
+  "pins": {
+    "left": ["PL", "CP", "CE", "DS", "D0", "D1", "D2", "D3"],
+    "right": ["Q7", "Q7N", "", "", "D4", "D5", "D6", "D7"]
+  }
+}

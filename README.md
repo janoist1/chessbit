@@ -62,9 +62,13 @@ been through a fab and a bring-up. v2 is routed, DRC/ERC-clean and netlist-verif
 no copy of it exists in copper. v1 is also simpler to wire: five conductors per hop
 instead of seven, no 5 V rail, and no thermal budget to think about.
 
-"No LED" is not by itself a reason to pick v1. On v2 you leave the LED unpopulated,
-bridge the `JP1` jumper so LED data passes through, and run five conductors — the board
-is identical either way.
+"No LED" is a weak reason to pick v1, though not quite a zero one. On v2 you leave the
+LED unpopulated, bridge the `JP1` jumper so LED data passes through, and run five
+conductors — the *board* is identical either way. The *cable* is not: v2's two LED
+conductors sit in the middle of the pad row, so a sensor-only v2 build either carries
+two idle wires or has them pulled out of the ribbon before soldering, which is a few
+seconds per cable end. v1's five conductors are contiguous. That is the whole of the
+difference, and it is not worth giving up the marker bit for.
 
 > **Never mix revisions in one chain.** The pin orders differ. Wiring a v1 node straight
 > across to a v2 node connects v1's GND to v2's 5 V. See
@@ -77,7 +81,8 @@ is identical either way.
   register. No matrix, no ghosting.
 - **Soldered wire chain, no connectors** — the pad rows on adjacent modules are wired
   1:1 with AWG 24–26 wire or ribbon; nothing crimped, nothing that can work loose. An
-  8×8 board needs ~64 modules and about $35 of components.
+  8×8 board needs ~64 modules: about $23 of components plus ~$5 of wire for v1,
+  about $28 for v2 including the LEDs.
 - **One PCB design for any board size** — the modules are identical and the square pitch
   is set when you mount them on the carrier panel; 6×6, 8×8 or 10×10 runs on the same
   hardware, with only `NODE_ROWS`/`NODE_COLS` changing in the firmware.

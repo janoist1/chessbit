@@ -433,8 +433,9 @@ node v2.0   3V3   5V       LEDDATA   GND   CLK   DATA  LOAD
 ```
 
 Wiring a v1.0 node to a v2.0 node straight across would connect **v1's GND
-to v2's 5 V** at position 2, and feed 5 V into v1's CLK line at position 3.
-That destroys parts.
+to v2's 5 V** at position 2, which destroys parts. Position 3 then feeds v2's
+LED data line into v1's clock input, and every position after that is wrong
+as well.
 
 **Rules that follow, and they are hard rules:**
 

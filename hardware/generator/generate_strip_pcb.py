@@ -63,6 +63,8 @@ SENSOR_PINOUTS = {
     "ah1815-sot23": {"vcc": "1", "out": "3", "gnd": "2"},
 }
 
+PROJECT_URL = "chessbit.dev"
+
 SIG_W = 0.30      # signal track width, mm
 PWR_W = 0.60      # power track width, mm
 VIA_D = 0.6       # via drill
@@ -444,6 +446,8 @@ class Gen:
         self.text("NEXT", L - 8.0, 24.6, size=0.9)
         self.text("1:3V3 2:GND 3:CLK 4:GND 5:LOAD 6:DATA", mid - 40.0, 24.6,
                   size=0.8)
+        # project URL in the top band, clear of the title and both M2.5 holes
+        self.text(PROJECT_URL, mid + 60.0, 2.0, size=1.2)
 
         self.gnd_zones()
         filler = pcbnew.ZONE_FILLER(self.board)

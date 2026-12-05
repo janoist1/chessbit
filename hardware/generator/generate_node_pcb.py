@@ -53,6 +53,8 @@ SENSOR_PINOUTS = {
     "drv5032-sot23": {"vcc": "1", "out": "2", "gnd": "3"},
 }
 
+PROJECT_URL = "chessbit.dev"
+
 SIG_W = 0.30
 PWR_W = 0.50
 VIA_D = 0.6
@@ -130,14 +132,15 @@ class Gen:
         v.SetNet(self.net(netname))
         self.board.Add(v)
 
-    def text(self, s, x, y, size=0.9, rot=0.0):
+    def text(self, s, x, y, size=0.9, rot=0.0, layer=None, mirror=False):
         t = pcbnew.PCB_TEXT(self.board)
         t.SetText(s)
         t.SetPosition(MM(x, y))
-        t.SetLayer(pcbnew.F_SilkS)
+        t.SetLayer(pcbnew.F_SilkS if layer is None else layer)
         t.SetTextSize(MM(size, size))
         t.SetTextThickness(int(0.13 * 1e6))
         t.SetTextAngleDegrees(rot)
+        t.SetMirrored(mirror)
         self.board.Add(t)
 
     def silk_seg(self, x1, y1, x2, y2):
@@ -362,6 +365,12 @@ class Gen:
         # direction labels directly above their own pad rows
         self.text("<CTRL", 4.6, c - 6.4, size=0.7)
         self.text("NEXT>", S - 4.6, c - 6.4, size=0.7)
+        # Project URL.  The front is full at 24 mm (title between the mounting
+        # holes, pad labels down both edges, U2 and R1 across the bottom), so
+        # it goes on the back -- which is the side you see once the node is
+        # screwed under the carrier panel.  Mirrored, so it reads from the back.
+        self.text(PROJECT_URL, c, S - 3.0, size=1.0,
+                  layer=pcbnew.B_SilkS, mirror=True)
 
         self.gnd_zones()
         filler = pcbnew.ZONE_FILLER(self.board)

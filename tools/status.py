@@ -116,7 +116,7 @@ def main():
     ):
         missing += not row(*args)
 
-    print("\nDocumentation (Hungarian):")
+    print("\nDocumentation:")
     missing += not row("Front page", "README.md")
     docs = sorted(fn for fn in os.listdir(os.path.join(ROOT, "docs"))
                   if fn.endswith(".md"))

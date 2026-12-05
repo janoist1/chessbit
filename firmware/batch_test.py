@@ -116,16 +116,16 @@ def read_stable(chain, samples=8):
 def explain_idle(off):
     """Explain a failed node reading."""
     if off is None:
-        return "ingadozó érték -- rossz kontaktus a jigen, nyomd rá jobban"
+        return "unstable value -- bad contact on the jig, press the node down harder"
     if off == MAGNET:
-        return ("0x00 mágnes nélkül -- nincs táp, vagy U1 forrasztása rossz, "
-                "vagy mágnes maradt a lap közelében")
+        return ("0x00 without magnet -- no power, or bad U1 solder joint, "
+                "or a magnet was left near the board")
     state = node_status(off, HW_REV)
     if state == "dead":
-        return "0x%02X -- halott node, hiányzik a D0 jelzőbit; táp, CLK, LOAD, DATA, U2/11" % off
+        return "0x%02X -- dead node, D0 marker bit missing; check power, CLK, LOAD, DATA, U2/11" % off
     if state == "frozen":
-        return "0xFF -- a shift regiszter nem tol, vagy nyitott a DATA"
-    return "váratlan bájt: 0x{:02X}".format(off)
+        return "0xFF -- the shift register is not shifting, or DATA is open"
+    return "unexpected byte: 0x{:02X}".format(off)
 
 
 def test_one(chain, led, active_low):
@@ -136,7 +136,7 @@ def test_one(chain, led, active_low):
     off = read_stable(chain)
     if off != NO_MAGNET:
         return False, explain_idle(off)
-    print("  mágnes nélkül: 0x%02X rendben -- jöhet a mágnes" % NO_MAGNET)
+    print("  no magnet   : 0x%02X OK -- bring the magnet" % NO_MAGNET)
 
     _drain()
     t0 = time.ticks_ms()
@@ -145,15 +145,15 @@ def test_one(chain, led, active_low):
         if led is not None:
             led.value(0 if (raw == MAGNET) == active_low else 1)
         if raw == MAGNET:
-            print("  mágnes       : 0x%02X ÉRZÉKELVE" % MAGNET)
+            print("  magnet      : 0x%02X DETECTED" % MAGNET)
             return True, "ok"
         if HW_REV == 2 and node_status(raw, HW_REV) in ("dead", "frozen"):
             return False, explain_idle(raw)
         if _pressed():
-            return False, ("a szenzor nem reagált a mágnesre -- U1 fordítva, "
-                           "rossz alkatrész, vagy túl messze a mágnes")
+            return False, ("the sensor did not respond to the magnet -- U1 reversed, "
+                           "bad part, or the magnet is too far away")
         if time.ticks_diff(time.ticks_ms(), t0) > MAGNET_TIMEOUT_MS:
-            return False, "időtúllépés a mágnesre várva"
+            return False, "timed out waiting for the magnet"
         time.sleep_ms(POLL_MS)
 
 
@@ -163,10 +163,10 @@ def main():
     failed = []
     n = 0
 
-    print("chessbit batch teszt -- Enter = mérés, q = vége")
+    print("chessbit batch test -- Enter = measure, q = quit")
     try:
         while True:
-            cmd = input("\n[{:3d} jó / {:3d} rossz] node a jigre, Enter> "
+            cmd = input("\n[{:3d} pass / {:3d} fail] node on the jig, Enter> "
                         .format(passed, len(failed))).strip().lower()
             if cmd == "q":
                 break
@@ -182,16 +182,16 @@ def main():
 
             if ok:
                 passed += 1
-                print("  #{}: JÓ".format(n))
+                print("  #{}: PASS".format(n))
             else:
                 failed.append(n)
-                print("  #{}: ROSSZ -- {}".format(n, why))
+                print("  #{}: FAIL -- {}".format(n, why))
     except KeyboardInterrupt:
         print("")
 
-    print("\n=== {} mérés: {} jó, {} rossz ===".format(n, passed, len(failed)))
+    print("\n=== {} measurements: {} pass, {} fail ===".format(n, passed, len(failed)))
     if failed:
-        print("rossz darabok: {}".format(", ".join(str(i) for i in failed)))
+        print("failed units: {}".format(", ".join(str(i) for i in failed)))
 
 
 main()

@@ -1,68 +1,68 @@
-# Wokwi szimuláció — node + ESP32 együtt
+# Wokwi simulation — node + ESP32 together
 
-Ez a Wokwi-projekt egy **chessbit node-láncot futtat az emulált ESP32-vel**:
-a valódi firmware-driver (`boardlink.ShiftChain`) egy sor egyedi 74HC165
-chipet olvas ki, node-onként egy nyomógombbal a hall-szenzor helyett.
-Gombot nyomsz (mágnes a mezőn) → a mező „foglalt”-ra vált a soros monitoron.
-Ez a **node ↔ ESP32 olvasási út élőben**, emulált szilíciummal.
+This Wokwi project **runs a chessbit node chain with the emulated ESP32**:
+the real firmware driver (`boardlink.ShiftChain`) reads out a row of custom 74HC165
+chips, with one pushbutton per node in place of the Hall sensor.
+Press a button (magnet on the square) → the square switches to "occupied" on the serial monitor.
+This is the **node ↔ ESP32 read path live**, on emulated silicon.
 
-Alapból egy 8 node-os sor (egy rank) — a legkisebb elrendezés, ami a teljes
-láncot megmutatja. Nagyobb tábla: `python3 generate_wokwi.py 16`.
+By default it is an 8-node row (one rank) — the smallest layout that shows the
+whole chain. Larger board: `python3 generate_wokwi.py 16`.
 
-## Mit mutat meg — és mit nem
+## What it shows — and what it does not
 
-- ✅ A node-lánc **logikai** működése az ESP32-vel: latch → kiléptetés →
-  bit-sorrend → mező-leképezés, a **valódi driverkóddal**.
-- ✅ A láncolás (Q7→DS) és a szerpentin/leképezés szemléletesen.
-- ⚠️ **Nem** az analóg időzítés/ellenállások — azt a `hardware/sim/`
-  ngspice-modell fedi. A demó SoftSPI mód 0-t használ (a Wokwi
-  időzítésmodelljéhez a legrobusztusabb); a valódi HW alapértelmezése
-  hardveres SPI mód 2. Ha egy-mezős elcsúszást látsz a szimulációban, az
-  pont az `R4` mód-függőség — élőben. (lásd [`../DECISIONS.md`](../DECISIONS.md),
-  [`../../docs/03-elektronika.md`](../../docs/03-elektronika.md))
+- ✅ The **logical** operation of the node chain with the ESP32: latch →
+  shift out → bit order → square mapping, with the **real driver code**.
+- ✅ The chaining (Q7→DS) and the serpentine/mapping, made visible.
+- ⚠️ It does **not** show analog timing/resistors — the `hardware/sim/`
+  ngspice model covers that. The demo uses SoftSPI mode 0 (the most robust
+  for Wokwi's timing model); the real HW default is hardware SPI mode 2.
+  If you see a one-square shift in the simulation, that is
+  exactly the `R4` mode dependence — live. (see [`../DECISIONS.md`](../DECISIONS.md),
+  [`../../docs/03-electronics.md`](../../docs/03-electronics.md))
 
-A teljes pipeline helyességét CPython-on a
-[`firmware/tests/test_boardlink.py`](../../firmware/tests/test_boardlink.py)
-bizonyítja; a Wokwi a **demonstráció**.
+The correctness of the full pipeline on CPython is proven by
+[`firmware/tests/test_boardlink.py`](../../firmware/tests/test_boardlink.py);
+Wokwi is the **demonstration**.
 
-## Fájlok
+## Files
 
-| Fájl | Szerep |
+| File | Role |
 |---|---|
-| `chip-74hc165.chip.c` / `.chip.json` | egyedi 74HC165 PISO regiszter (a chip logikája + lábai) |
-| `generate_wokwi.py` | a `diagram.json` generátora (parametrikus N node) + a firmware-modulok pillanatképe |
-| `diagram.json` | az áramkör (ESP32 + N chip + N gomb + CLK/LOAD busz + DATA-lánc) |
-| `main.py` | MicroPython demó — a valódi `boardlink`/`board_state` modulokat hajtja |
-| `config.py`, `board_state.py`, `boardlink.py` | a `firmware/`-ből másolt valódi modulok (a generátor frissíti — ne szerkeszd itt) |
-| `wokwi.toml` | VS Code Wokwi extension / wokwi-cli konfig |
+| `chip-74hc165.chip.c` / `.chip.json` | custom 74HC165 PISO register (the chip logic + pins) |
+| `generate_wokwi.py` | generator for `diagram.json` (parametric N nodes) + a snapshot of the firmware modules |
+| `diagram.json` | the circuit (ESP32 + N chips + N buttons + CLK/LOAD bus + DATA chain) |
+| `main.py` | MicroPython demo — drives the real `boardlink`/`board_state` modules |
+| `config.py`, `board_state.py`, `boardlink.py` | real modules copied from `firmware/` (the generator refreshes them — do not edit here) |
+| `wokwi.toml` | VS Code Wokwi extension / wokwi-cli config |
 
-## Futtatás
+## Running
 
-### A) Böngésző — wokwi.com (nincs lokális függőség, ez a legegyszerűbb)
+### A) Browser — wokwi.com (no local dependencies, the simplest)
 
 1. [wokwi.com](https://wokwi.com) → **New Project** → *MicroPython on ESP32*.
-2. A `diagram.json` tartalmát másold be a projekt „diagram.json” fülére.
-3. Hozd létre a `main.py`-t, és másold be ennek a mappának a `main.py`,
-   `config.py`, `board_state.py`, `boardlink.py` fájljait (mind a négy `.py`).
-4. **Add custom chip**: töltsd fel a `chip-74hc165.chip.c` és
-   `chip-74hc165.chip.json` fájlt (a wokwi.com szerveroldalon fordítja).
-5. **Start** → a soros monitoron megjelenik a fejléc; nyomj egy gombot, és
-   a hozzá tartozó mező `#`-re vált.
+2. Copy the contents of `diagram.json` into the project's "diagram.json" tab.
+3. Create `main.py`, and copy this folder's `main.py`,
+   `config.py`, `board_state.py`, `boardlink.py` files into it (all four `.py`).
+4. **Add custom chip**: upload `chip-74hc165.chip.c` and
+   `chip-74hc165.chip.json` (wokwi.com compiles it server-side).
+5. **Start** → the header appears on the serial monitor; press a button, and
+   its square switches to `#`.
 
 ### B) VS Code Wokwi extension / wokwi-cli
 
-1. Szerezz egy ESP32 MicroPython image-et
+1. Get an ESP32 MicroPython image
    ([micropython.org](https://micropython.org/download/ESP32_GENERIC/)),
-   és állítsd be a `wokwi.toml` `firmware`/`elf` mezőit.
-2. A `.py` fájlokat flash-eld a MicroPython fájlrendszerre (pl. `mpremote`),
-   vagy tedd a Wokwi flash-image-be.
-3. Nyisd meg a mappát VS Code-ban a Wokwi extensionnel, vagy `wokwi-cli .`.
+   and set the `firmware`/`elf` fields of `wokwi.toml`.
+2. Flash the `.py` files to the MicroPython filesystem (e.g. with `mpremote`),
+   or put them in the Wokwi flash image.
+3. Open the folder in VS Code with the Wokwi extension, or run `wokwi-cli .`.
 
-## Regenerálás
+## Regenerating
 
 ```bash
-python3 generate_wokwi.py [N]   # N = node-ok száma (alap 8)
+python3 generate_wokwi.py [N]   # N = number of nodes (default 8)
 ```
 
-A generátor újraírja a `diagram.json`-t **és** frissíti a másolt firmware-
-modulokat a `firmware/` forrásból — így a demó mindig a valódi drivert futtatja.
+The generator rewrites `diagram.json` **and** refreshes the copied firmware
+modules from the `firmware/` source — so the demo always runs the real driver.

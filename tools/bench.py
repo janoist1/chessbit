@@ -124,7 +124,7 @@ def find_port(explicit=None):
         hits = sorted(glob.glob(pattern))
         if hits:
             return hits[0]
-    sys.exit("nincs soros port -- dugd be az ESP32-t, vagy add meg: --port")
+    sys.exit("no serial port -- plug in the ESP32, or pass: --port")
 
 
 class Cbreak:
@@ -178,7 +178,7 @@ class Board:
         try:
             self.t.fs_put(LOCAL_BOARDLINK, "lib/boardlink.py")
         except Exception as exc:               # noqa: BLE001 - advisory only
-            print("%s(a boardlink.py másolása kimaradt: %s)%s" % (DIM, exc, OFF))
+            print("%s(copying boardlink.py was skipped: %s)%s" % (DIM, exc, OFF))
 
     def call(self, expr):
         """Evaluate an expression on the board and return it as an int."""
@@ -243,13 +243,13 @@ def stuck_pins(byte):
 def explain_idle(off):
     """Explain a failed node reading."""
     if off == UNSTABLE:
-        return "ingadozó érték -- rossz kontaktus a jigen, nyomd rá jobban"
+        return "unstable value -- bad contact on the jig, press the node down harder"
     if off == MAGNET:
-        return ("0x00 mágnes nélkül -- nincs kontaktus/táp, rossz U1 forrasztás, "
-                "vagy mágnes maradt a lap közelében")
+        return ("0x00 without magnet -- no contact/power, bad U1 solder joint, "
+                "or a magnet was left near the board")
     state = classify(off)
     if state == "dead":
-        return "0x%02X -- halott node, hiányzik a D0 jelzőbit; táp, CLK, LOAD, DATA, U2/11" % off
+        return "0x%02X -- dead node, D0 marker bit missing; check power, CLK, LOAD, DATA, U2/11" % off
     if state == "frozen":
-        return "0xFF -- a shift regiszter nem tol, vagy nyitott a DATA"
-    return "váratlan bájt: 0x%02X" % off
+        return "0xFF -- the shift register is not shifting, or DATA is open"
+    return "unexpected byte: 0x%02X" % off

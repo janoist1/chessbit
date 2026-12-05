@@ -41,7 +41,7 @@ FILTER = 2>&1 | grep -v stdpbase || true
 .PHONY: help
 help:
 	@echo "chessbit -- make targets:"
-	@echo "  make test        Firmware unit tests (47 tests, CPython)"
+	@echo "  make test        Firmware unit tests (50 tests, CPython)"
 	@echo "  make bench       Bench menu for assembled hardware (ESP32 jig)"
 	@echo "  make test-nodes  Straight to the single-node test"
 	@echo "  make test-chain  Straight to the chained-nodes test"

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""chessbit bench -- menüs teszt-CLI az összeszerelt hardverhez.
+"""chessbit bench -- menu-driven test CLI for the assembled hardware.
 
-    python3 tools/chessbit.py            # menü
-    python3 tools/chessbit.py node       # egyből egy parancs
+    python3 tools/chessbit.py            # menu
+    python3 tools/chessbit.py node       # run one command directly
 
-Az ESP32-vel egyszer épül fel a kapcsolat, és a menü végig tartja, így a
-parancsok között nincs újracsatlakozás.
+The connection to the ESP32 is set up once and the menu holds it open, so
+there is no reconnecting between commands.
 
-Új parancs hozzáadása: írj egy fv(board) függvényt, és vedd fel a
-COMMANDS listába -- a menü, a súgó és a parancssori indítás magától követi.
+To add a command: write a fn(board) function and add it to the COMMANDS
+list -- the menu, the help and the command-line launch pick it up on their own.
 """
 
 import argparse
@@ -40,31 +40,31 @@ def _test_one(board, keys):
     off = board.call("_rd()")
     if off != NO_MAGNET:
         return False, explain_idle(off)
-    print("  mágnes nélkül: 0x%02X rendben — jöhet a mágnes" % NO_MAGNET)
+    print("  no magnet:     0x%02X OK — bring the magnet" % NO_MAGNET)
 
     keys.drain()
     deadline = time.monotonic() + MAGNET_TIMEOUT_S
     while True:
         raw = board.call("_watch(%d)" % MAGNET)
         if raw == MAGNET:
-            print("  mágnes:        0x%02X ÉRZÉKELVE" % MAGNET)
+            print("  magnet:        0x%02X DETECTED" % MAGNET)
             return True, "ok"
         if HW_REV == 2 and raw != UNSTABLE and classify(raw) in ("dead", "frozen"):
             return False, explain_idle(raw)
         if keys.pressed():
-            return False, ("a szenzor nem reagált a mágnesre -- U1 fordítva, "
-                           "rossz alkatrész, vagy túl messze a mágnes")
+            return False, ("the sensor did not react to the magnet -- U1 reversed, "
+                           "bad part, or the magnet is too far away")
         if time.monotonic() > deadline:
-            return False, "időtúllépés a mágnesre várva"
+            return False, "timed out waiting for the magnet"
         time.sleep(POLL_S)
 
 
 def cmd_node(board):
-    """Kész node-ok egyesével, futószalagon."""
+    """Finished nodes one at a time, assembly-line style."""
     passed, failed, n = 0, [], 0
-    print("Enter = mérés, q = vissza a menübe\n")
+    print("Enter = measure, q = back to the menu\n")
     while True:
-        cmd = input("[%s%d jó%s / %s%d rossz%s] node a jigre, Enter> "
+        cmd = input("[%s%d pass%s / %s%d fail%s] node on the jig, Enter> "
                     % (GREEN, passed, OFF, RED, len(failed), OFF)).strip()
         if cmd.lower() == "q":
             break
@@ -78,17 +78,17 @@ def cmd_node(board):
 
         if ok:
             passed += 1
-            print("  %s#%d: JÓ%s\n" % (GREEN, n, OFF))
+            print("  %s#%d: PASS%s\n" % (GREEN, n, OFF))
         else:
             failed.append(n)
-            print("  %s#%d: ROSSZ — %s%s\n" % (RED, n, why, OFF))
+            print("  %s#%d: FAIL — %s%s\n" % (RED, n, why, OFF))
         sys.stdout.write("\a" if ok else "\a\a")
         sys.stdout.flush()
 
-    print("=== %d mérés: %s%d jó%s, %s%d rossz%s ==="
+    print("=== %d measured: %s%d pass%s, %s%d fail%s ==="
           % (n, GREEN, passed, OFF, RED, len(failed), OFF))
     if failed:
-        print("rossz darabok: %s" % ", ".join(str(i) for i in failed))
+        print("failed units: %s" % ", ".join(str(i) for i in failed))
 
 
 # --------------------------------------------------------------------------
@@ -119,8 +119,8 @@ def measure_length(board, samples=LENGTH_SAMPLES):
     if wired is None:
         return replies, best_data, seen
     if replies != wired:
-        print("  %sa lánc %d node-ot válaszol, a config %d-et mond -- "
-              "vagy bábu áll a lánc végén, vagy hiányzik egy forrasztás%s"
+        print("  %sthe chain answers with %d nodes, the config says %d -- "
+              "either a piece sits at the end of the chain, or a solder joint is missing%s"
               % (DIM, replies, wired, OFF))
     # The configured count is the authority, but a chain that answers past
     # it is a real surprise worth keeping rather than truncating away.
@@ -149,7 +149,7 @@ def warn_unstable(seen):
     there is nothing to wobble.
     """
     if len(seen) > 1:
-        print("  %sINGADOZÓ hossz: %s -- szakadós forrasztás a láncban%s"
+        print("  %sWOBBLING length: %s -- intermittent solder joint in the chain%s"
               % (YELLOW, "/".join(str(x) for x in sorted(seen)), OFF))
 
 
@@ -168,20 +168,20 @@ def report_pin_faults(data, n):
 
     for i, byte in broken:
         if classify(byte) in ("dead", "frozen"):
-            print("  %sHIBÁS  node #%d%s: %s" % (RED, i + 1, OFF, explain_idle(byte)))
+            print("  %sFAULT  node #%d%s: %s" % (RED, i + 1, OFF, explain_idle(byte)))
             continue
-        print("  %sHIBÁS  node #%d: 0x%02X%s — a szenzorbit mágnes nélkül is "
-              "alacsony, ez a mező sosem fog jelezni." % (RED, i + 1, byte, OFF))
-        print("         A 74HC165 6-os lába (D7) vagy az U1 szenzor a gyanús: "
-              "U1 fordítva ült be, az OUT lába a GND-re zár, vagy halott.")
+        print("  %sFAULT  node #%d: 0x%02X%s — the sensor bit is low even without a "
+              "magnet, this square will never trigger." % (RED, i + 1, byte, OFF))
+        print("         Suspect pin 6 (D7) of the 74HC165 or the U1 sensor: "
+              "U1 was fitted reversed, its OUT pin shorts to GND, or it is dead.")
     for i, byte in untidy:
-        print("  %sjó     node #%d: 0x%02X%s — %s lebeg, de ez %shasználaton "
-              "kívüli láb%s: a mező működik."
+        print("  %spass   node #%d: 0x%02X%s — %s floating, but this is an %sunused "
+              "pin%s: the square works."
               % (YELLOW, i + 1, byte, OFF,
                  ", ".join("pin " + p for p in stuck_pins(byte)),
                  BOLD, OFF))
     if untidy:
-        print("  %sA lebegő lábak földforrasztását ellenőrizd, amíg kéznél van a lap.%s"
+        print("  %sCheck the ground solder joints of the floating pins while the board is at hand.%s"
               % (DIM, OFF))
     return [i for i, _ in broken]
 
@@ -207,41 +207,41 @@ def render(data, n, seen, live):
             if live[i] and classify(data[i]) == "piece"]
     tail = ("  → %s" % ", ".join(hits)) if hits else ""
     left = len([i for i in range(n) if live[i] and not seen[i]])
-    return "  %s%s   %s(még %d érintetlen)%s" % (
+    return "  %s%s   %s(%d still untouched)%s" % (
         " ".join(cells), tail, DIM, left, OFF)
 
 
 def cmd_chain(board):
-    """Egymásba fűzött node-ok: hossz, sorrend, hiányzó láncszem."""
-    input("Vedd el a mágneseket a lánc közeléből, aztán Enter> ")
+    """Nodes wired together: length, order, missing link."""
+    input("Move the magnets away from the chain, then press Enter> ")
 
     n, data, seen = probe_span(board)
     warn_unstable(seen)
     if n == 0:
         board.close_chain()
-        print("  %sNem látok élő node-ot.%s Első bájt: 0x%02X — nézd meg az "
-              "ESP32↔node #1 bekötést (3V3, GND, CLK, LOAD, DATA)."
+        print("  %sNo live node found.%s First byte: 0x%02X — check the "
+              "ESP32↔node #1 wiring (3V3, GND, CLK, LOAD, DATA)."
               % (RED, OFF, data[0] if data else 0))
         return
 
     if HW_REV == 2:
-        print("  %s%d válaszoló node%s, az utolsó a(z) %d. helyen."
+        print("  %s%d responding nodes%s, the last one at position %d."
               % (BOLD, chain_len(data), OFF, n))
     else:
-        print("  %s%d node%s a láncban." % (BOLD, n, OFF))
+        print("  %s%d nodes%s in the chain." % (BOLD, n, OFF))
     report_pin_faults(data, n)
     junk = [i for i in range(n, len(data)) if data[i] != 0x00]
     if junk:
-        print("  %sA lánc vége után szemét van (0x%02X a(z) %d. bájton) — "
-              "vagy több node van, mint amennyi válaszol.%s"
+        print("  %sGarbage after the end of the chain (0x%02X at byte %d) — "
+              "or there are more nodes than are responding.%s"
               % (YELLOW, data[junk[0]], junk[0] + 1, OFF))
 
-    answer = input("  Ennyi? Enter = igen, vagy írd be a helyes számot> ").strip()
+    answer = input("  Is this right? Enter = yes, or type the correct number> ").strip()
     if answer:
         try:
             n = int(answer)
         except ValueError:
-            print("  nem szám, marad %d" % n)
+            print("  not a number, keeping %d" % n)
     board.close_chain()
     board.open(n)
 
@@ -250,13 +250,13 @@ def cmd_chain(board):
     live = [classify(base[i]) == "idle" for i in range(n)]
     dead = [i + 1 for i in range(n) if not live[i]]
     if dead:
-        print("  %sMágnes nélkül is sötét: %s%s — ezek nem élő node-ok."
+        print("  %sDark even without a magnet: %s%s — these are not live nodes."
               % (RED, ", ".join(map(str, dead)), OFF))
-        print("  %sVagy a lánc rövidebb, mint hitted, vagy ezek a lapok nem "
-              "kapnak tápot / adatot.%s" % (DIM, OFF))
+        print("  %sEither the chain is shorter than you thought, or these boards do not "
+              "get power / data.%s" % (DIM, OFF))
 
-    print("\n  Húzd végig a mágnest a láncon, egyik node-ról a másikra.")
-    print("  %sBármely billentyű = vége.%s\n" % (DIM, OFF))
+    print("\n  Drag the magnet along the chain, from one node to the next.")
+    print("  %sAny key = done.%s\n" % (DIM, OFF))
 
     seen = [False] * n
     prev = None          # last state printed
@@ -291,25 +291,25 @@ def cmd_chain(board):
 
     tested = [i for i in range(n) if live[i]]
     missing = [i + 1 for i in tested if not seen[i]]
-    print("\n=== %d bájt, %d élő, %s%d válaszolt a mágnesre%s ==="
+    print("\n=== %d bytes, %d live, %s%d responded to the magnet%s ==="
           % (n, len(tested), GREEN, len(tested) - len(missing), OFF))
     if dead:
-        print("%snem élő: %s%s — először ezek tápját (J1 3V3/GND) és a "
-              "DATA láncszemet ellenőrizd az előttük lévő node felől."
+        print("%snot live: %s%s — first check their power (J1 3V3/GND) and the "
+              "DATA link coming from the node before them."
               % (RED, ", ".join(map(str, dead)), OFF))
     if missing:
-        print("%snem reagált: %s%s" % (RED, ", ".join(map(str, missing)), OFF))
-        print("  Ha összefüggő farok hiányzik, a lista első eleme előtti "
-              "DATA drót szakadt; ha egyetlen szám, az a node rossz.")
+        print("%sdid not respond: %s%s" % (RED, ", ".join(map(str, missing)), OFF))
+        print("  If a contiguous tail is missing, the DATA wire before the first "
+              "entry of the list is open; if it is a single number, that node is bad.")
     if smear:
-        print("%sEgy mágnesre 3+ node jelzett, %d alkalommal.%s" 
+        print("%sOne magnet triggered 3+ nodes, %d times.%s"
               % (YELLOW, smear, OFF))
-        print("  Ez jellemzően a %sLOAD (/PL) vagy a CLK busz szakadása%s: "
-              "latch nélkül a 74HC165 nem a saját szenzorát adja ki, hanem "
-              "a szomszédjától előző körben beléptetett bájtot, így egy "
-              "mágnes több indexen jelenik meg." % (BOLD, OFF))
-        print("  Mérd a J1 LOAD és CLK padját a node #1-éhez "
-              "képest a smear első indexétől kezdve.")
+        print("  This is typically an %sopen LOAD (/PL) or CLK bus%s: "
+              "without the latch the 74HC165 does not shift out its own sensor but "
+              "the byte its neighbor shifted in during the previous round, so one "
+              "magnet shows up at several indices." % (BOLD, OFF))
+        print("  Measure the J1 LOAD and CLK pads against those of node #1, "
+              "starting from the first index of the smear.")
 
 
 # --------------------------------------------------------------------------
@@ -360,18 +360,18 @@ def lit_node(board, n):
 
 
 def cmd_mapping(board):
-    """Melyik node melyik mező alatt van — a config flagek kiszámolása."""
+    """Which node sits under which square -- work out the config flags."""
     n, _, seen = probe_span(board)
     warn_unstable(seen)
     board.close_chain()
     if n == 0:
-        print("  %sNem látok élő node-ot.%s" % (RED, OFF))
+        print("  %sNo live node found.%s" % (RED, OFF))
         return
     rows = cols = 8
     if n != rows * cols:
-        print("  %sA lánc %d node hosszú, nem 64.%s A mapping 8x8-at feltételez, "
-              "úgyhogy ez most csak tájékoztató." % (YELLOW, n, OFF))
-    print("  %d node. Tegyél egy bábut (mágnest) a kért mezőre, aztán Enter.\n" % n)
+        print("  %sThe chain is %d nodes long, not 64.%s The mapping assumes 8x8, "
+              "so this is informational only." % (YELLOW, n, OFF))
+    print("  %d nodes. Put a piece (magnet) on the requested square, then press Enter.\n" % n)
 
     board.open(n)
     left = candidates(rows, cols)
@@ -379,17 +379,17 @@ def cmd_mapping(board):
     for want in ("a1", "h1", "a8", "h8"):
         if len(left) <= 1:
             break
-        raw = input("  Mágnes a %s%s%s mezőre, Enter (s = kihagy)> "
+        raw = input("  Magnet on square %s%s%s, Enter (s = skip)> "
                     % (BOLD, want, OFF)).strip().lower()
         if raw == "s":
             continue
         node = lit_node(board, n)
         if node is None:
-            print("    %snem érzékelek mágnest%s — közelebb, és újra"
+            print("    %sno magnet detected%s — move it closer and retry"
                   % (RED, OFF))
             continue
         if node == -1:
-            print("    %stöbb node jelez egyszerre%s — csak egy mágnes legyen"
+            print("    %smultiple nodes trigger at once%s — use only one magnet"
                   % (RED, OFF))
             continue
         target = sq_index(want)
@@ -397,29 +397,29 @@ def cmd_mapping(board):
         asked.append((want, node))
         left = [(f, m) for f, m in left if m[node] == target]
         if not left:
-            print("    %sEz egyik lehetséges elrendezéssel sem fér össze.%s"
+            print("    %sThis fits none of the possible layouts.%s"
                   % (RED, OFF))
-            print("    Vagy a lánc sorrendje más, mint amit a firmware ismer, "
-                  "vagy elgépelted a mezőt.")
+            print("    Either the chain order differs from what the firmware knows, "
+                  "or you mistyped the square.")
             return
 
     if not asked:
         board.close_chain()
         return
 
-    print("\n=== eredmény ===")
+    print("\n=== result ===")
     if len(left) > 1:
-        print("%s%d elrendezés is illeszkedik%s — mérj még egy sarkot."
+        print("%s%d layouts still fit%s — measure one more corner."
               % (YELLOW, len(left), OFF))
     flags, m = left[0]
     for name, value in zip(FLAGS, flags):
         print("%s = %s" % (name, value))
     print("%sNODE_ROWS = %d / NODE_COLS = %d%s" % (DIM, rows, cols, OFF))
-    print("\nMásold be a firmware/config.py-ba.")
+    print("\nCopy this into firmware/config.py.")
 
     # Live check: read the array back through the map that was just derived.
-    print("\n  Ellenőrzés: mozgasd a bábut, kiírom a mezőt. "
-          "%sBármely billentyű = vége.%s" % (DIM, OFF))
+    print("\n  Check: move the piece and I print the square. "
+          "%sAny key = done.%s" % (DIM, OFF))
     prev = None
     try:
         with Cbreak() as k:
@@ -443,12 +443,12 @@ def cmd_mapping(board):
 # --------------------------------------------------------------------------
 
 def cmd_wiggle(board):
-    """Szakadó kontaktus keresése: a lánc hossza élőben, piszkálás közben."""
-    input("Vedd el a mágneseket a lánc közeléből, aztán Enter> ")
+    """Hunt an intermittent contact: the chain length live while you poke around."""
+    input("Move the magnets away from the chain, then press Enter> ")
     board.open(PROBE_LEN)
-    print("\n  Piszkáld sorban a forrasztásokat és a drótokat. A szám a lánc")
-    print("  hossza — ahol megugrik, ott van a hiba.")
-    print("  %sBármely billentyű = vége.%s\n" % (DIM, OFF))
+    print("\n  Poke the solder joints and wires one by one. The number is the chain")
+    print("  length — where it jumps, there is the fault.")
+    print("  %sAny key = done.%s\n" % (DIM, OFF))
 
     tally = {}
     prev = None
@@ -473,27 +473,27 @@ def cmd_wiggle(board):
         return
     best = max(tally, key=tally.get)
     total = sum(tally.values())
-    print("\n=== %d mérés ===" % total)
+    print("\n=== %d measurements ===" % total)
     for n in sorted(tally):
         share = 100.0 * tally[n] / total
-        mark = "  %s<-- leggyakoribb%s" % (DIM, OFF) if n == best else ""
+        mark = "  %s<-- most frequent%s" % (DIM, OFF) if n == best else ""
         print("  %2d node: %5.1f%%%s" % (n, share, mark))
 
     if len(tally) == 1:
-        print("\n%sA hossz végig %d volt — ez nem kontakthiba, hanem tartós "
-              "szakadás.%s" % (YELLOW, best, OFF))
+        print("\n%sThe length stayed at %d throughout — this is not a contact fault but a "
+              "permanent open circuit.%s" % (YELLOW, best, OFF))
     else:
         low = min(tally)
-        print("\n%sA hossz ingadozik (%d..%d) — kontakthiba.%s"
+        print("\n%sThe length fluctuates (%d..%d) — contact fault.%s"
               % (YELLOW, low, max(tally), OFF))
         if HW_REV == 2:
-            print("  A kieső node pozícióját a scan paranccsal keresd meg.")
+            print("  Find the position of the dropping node with the scan command.")
         else:
-            print("  A gyanús kötés a %s%d. node J2%s és a %s%d. node J1%s között "
-                  "van (a lánc ott áll meg a legrosszabb esetben)."
+            print("  The suspect joint is between %snode %d J2%s and %snode %d J1%s "
+                  "(that is where the chain stops in the worst case)."
                   % (BOLD, low, OFF, BOLD, low + 1, OFF))
-            print("  Nézd meg mind az 5 padot mindkét oldalon: a hossz csak a "
-                  "DATA-tól függ, de a 3V3/GND kontakthiba ugyanígy néz ki.")
+            print("  Check all 5 pads on both sides: the length depends only on "
+                  "DATA, but a 3V3/GND contact fault looks the same.")
 
 
 # --------------------------------------------------------------------------
@@ -605,7 +605,7 @@ class Watcher:
             path = os.path.join(LOG_DIR, time.strftime("board-%Y%m%d-%H%M%S.log"))
         self.path = path
         self.fh = open(path, "a", buffering=1)
-        self._write("start: %d node a láncban" % n)
+        self._write("start: %d nodes in the chain" % n)
 
     # -- plumbing ---------------------------------------------------------
 
@@ -625,7 +625,7 @@ class Watcher:
         """
         bucket = self.events if fault else self.warnings
         bucket.append((time.time() - self.started, text))
-        self._write(("HIBA  " if fault else "FIGY  ") + text)
+        self._write(("FAULT " if fault else "WARN  ") + text)
 
     def _once(self, node, kind, text, fault=True):
         """Log a fault the first time only; after that just keep counting.
@@ -656,18 +656,18 @@ class Watcher:
             self.frozen_from = frozen_from
             if frozen_from is not None:
                 self._once(frozen_from, "frozen",
-                           "a lánc innentől befagyott: %s (0xFF) — nincs CLK, "
-                           "a mögötte lévő %d node nem látszik"
+                           "the chain froze from here: %s (0xFF) — no CLK, "
+                           "the %d nodes behind it are not visible"
                            % (self.square(frozen_from), self.n - frozen_from))
             else:
-                self._write("a lánc újra végig olvas")
+                self._write("the chain reads through again")
 
         for i in range(self.n if frozen_from is None else frozen_from):
             new = classify(data[i])
             if untidy(data[i]):
                 self._once(i, "floating",
-                           "%s: lebegő láb, bájt 0x%02X (%s) — a mező működik "
-                           "de érdemes megforrasztani"
+                           "%s: floating pin, byte 0x%02X (%s) — the square works "
+                           "but it is worth soldering"
                            % (self.square(i), data[i],
                               ", ".join(stuck_pins(data[i]))),
                            fault=False)
@@ -686,8 +686,8 @@ class Watcher:
                            % (self.square(i), explain_idle(data[i])))
             if {old, new} == {"idle", "piece"}:
                 self._write("%s: %s" % (self.square(i),
-                                        "bábu rajta" if new == "piece"
-                                        else "bábu levéve"))
+                                        "piece placed" if new == "piece"
+                                        else "piece removed"))
                 q = self.flips[i]
                 q.append(now)
                 while q and now - q[0] > CHATTER_WINDOW_S:
@@ -697,48 +697,48 @@ class Watcher:
                 # over, which is the only way to tell the two apart.
                 if len(q) >= CHATTER_HITS and i not in self.chattering:
                     self.chattering.add(i)
-                    self._once(i, "chatter","%s: %dx váltott %.0f másodpercen belül — "
-                               "bizonytalan jel: vagy a mágnes áll a "
-                               "kapcsolási küszöbön, vagy szakadós a kontaktus"
+                    self._once(i, "chatter","%s: switched %dx within %.0f seconds — "
+                               "unreliable signal: either the magnet sits at the "
+                               "switching threshold, or the contact is intermittent"
                                % (self.square(i), len(q), CHATTER_WINDOW_S))
                 elif len(q) < CHATTER_HITS:
                     self.chattering.discard(i)
 
     # -- what the user sees ------------------------------------------------
 
-    FAULT_LABEL = {"dead": "halott (hiányzik a D0 jelzőbit)",
-                   "frozen": "befagyott (nincs CLK)",
-                   "floating": "lebegő láb (kozmetikai)",
-                   "chatter": "bizonytalan jel (küszöb vagy kontakt)"}
+    FAULT_LABEL = {"dead": "dead (D0 marker bit missing)",
+                   "frozen": "frozen (no CLK)",
+                   "floating": "floating pin (cosmetic)",
+                   "chatter": "unreliable signal (threshold or contact)"}
 
     def status(self, expanded):
         """One line: enough to notice a fault, never enough to hide the board."""
-        tail = "%s · napló: %s%s" % (DIM, self.rel_path(), OFF)
+        tail = "%s · log: %s%s" % (DIM, self.rel_path(), OFF)
         if not self.counts:
-            return "%s✓ nincs hiba%s" % (GREEN, tail)
+            return "%s✓ no faults%s" % (GREEN, tail)
         bits = []
         if self.events:
-            bits.append("%s⚠ %d hiba%s" % (RED, len(self.events), OFF))
+            bits.append("%s⚠ %d faults%s" % (RED, len(self.events), OFF))
         if self.warnings:
-            bits.append("%s%d figyelmeztetés%s"
+            bits.append("%s%d warnings%s"
                         % (YELLOW, len(self.warnings), OFF))
         return ("%s · %sd = %s%s"
                 % (" · ".join(bits), DIM,
-                   "becsuk" if expanded else "részletek", tail))
+                   "collapse" if expanded else "details", tail))
 
     def detail(self):
         """The fault list, shown only when asked for -- it costs rows."""
         if not self.counts:
             return []
-        out = ["  %sÉrintett node-ok%s  %s(a legkisebb sorszámút javítsd "
-               "először — az elfedi a mögötte lévőket)%s" % (BOLD, OFF, DIM, OFF)]
+        out = ["  %sAffected nodes%s  %s(fix the lowest-numbered one "
+               "first — it masks the ones behind it)%s" % (BOLD, OFF, DIM, OFF)]
         for (node, kind), times in sorted(self.counts.items()):
             colour = YELLOW if kind == "floating" else RED
             out.append("    %s%-20s%s %-34s %s%dx%s"
                        % (colour, self.square(node), OFF,
                           self.FAULT_LABEL[kind], DIM, times, OFF))
         last = (self.events or self.warnings)[-1][1]
-        out.append("    %sutolsó: %s%s" % (DIM, last, OFF))
+        out.append("    %slast: %s%s" % (DIM, last, OFF))
         return out
 
     def rel_path(self):
@@ -749,24 +749,24 @@ class Watcher:
 
     def close(self):
         secs = time.time() - self.started
-        self._write("vége: %d frame, %.0f s, %d hiba, %d figyelmeztetés"
+        self._write("end: %d frames, %.0f s, %d faults, %d warnings"
                     % (self.frames, secs, len(self.events),
                        len(self.warnings)))
         self.fh.close()
 
-        print("\n  %s%d frame %.0f másodperc alatt%s"
+        print("\n  %s%d frames in %.0f seconds%s"
               % (DIM, self.frames, secs, OFF))
         if not self.counts:
-            print("  %s%sNem volt egyetlen hiba sem.%s" % (BOLD, GREEN, OFF))
+            print("  %s%sNot a single fault.%s" % (BOLD, GREEN, OFF))
         else:
-            print("  %sÉrintett node-ok:%s" % (BOLD, OFF))
+            print("  %sAffected nodes:%s" % (BOLD, OFF))
             for (node, kind), times in sorted(self.counts.items()):
                 print("    %s%-22s%s %-34s %dx"
                       % (YELLOW if kind == "floating" else RED,
                          self.square(node), OFF,
                          self.FAULT_LABEL[kind], times))
-            print("  %sA legkisebb sorszámút javítsd először.%s" % (DIM, OFF))
-        print("  %snapló: %s%s" % (DIM, self.rel_path(), OFF))
+            print("  %sFix the lowest-numbered one first.%s" % (DIM, OFF))
+        print("  %slog: %s%s" % (DIM, self.rel_path(), OFF))
 
 
 def square_name(index):
@@ -823,13 +823,13 @@ def draw_board(data, n, sq2node, reach=None, target=None):
         lines.append("  %d %s" % (rank + 1, "  ".join(cells)))
     lines.append("")
     replies = chain_len(data) if HW_REV == 2 else n
-    lines.append("  %s%d bábu%s · %s%d node%s · %ssárga = lebegő láb, a mező "
-                 "működik%s" % (GREEN, found, OFF, BOLD, replies, OFF, DIM, OFF))
+    lines.append("  %s%d pieces%s · %s%d nodes%s · %syellow = floating pin, the square "
+                 "works%s" % (GREEN, found, OFF, BOLD, replies, OFF, DIM, OFF))
     if missing:
         # Naming all of them filled a line and a half once the chain broke
         # early; the chain order is what matters, so lead with the first.
         first = min(missing, key=lambda sq: sq2node[sq])
-        lines.append("  %s%s✕ első kieső mező: %s — %d mező nem válaszol%s"
+        lines.append("  %s%s✕ first dropped square: %s — %d squares not responding%s"
                      % (BOLD, RED, square_name(first), len(missing), OFF))
     return lines
 
@@ -840,7 +840,7 @@ def _aim(mark, hit):
 
 
 def cmd_board(board):
-    """Élő 8x8 tábla: melyik mezőn van bábu."""
+    """Live 8x8 board: which square has a piece."""
     import config
 
     rows, cols = config.NODE_ROWS, config.NODE_COLS
@@ -848,17 +848,17 @@ def cmd_board(board):
     warn_unstable(seen)
     board.close_chain()
     if n == 0:
-        print("  %sNem látok élő node-ot.%s" % (RED, OFF))
+        print("  %sNo live node found.%s" % (RED, OFF))
         return
     if n < rows * cols:
-        print("  %s%d node van bekötve a %d-ből — a hiányzók '-' jellel.%s"
+        print("  %s%d of %d nodes wired — missing ones shown as '-'.%s"
               % (DIM, n, rows * cols, OFF))
     sq2node = square_to_node(rows, cols)
     board.open(n)
 
     watcher = Watcher(n, sq2node)
     height, expanded, reach = 0, False, 0
-    print("  %sd = hibák részletei · bármely más billentyű = vége%s" % (DIM, OFF))
+    print("  %sd = fault details · any other key = done%s" % (DIM, OFF))
     sys.stdout.write("\033[?25l")           # hide the cursor while redrawing
     try:
         with Cbreak() as k:
@@ -895,10 +895,10 @@ SPEEDS = (2_000_000, 1_000_000, 500_000, 200_000, 100_000, 50_000)
 
 
 def cmd_speed(board):
-    """Órajel-sweep: a hiba a bekötésben van, vagy a jelintegritásban?"""
-    input("Vedd el a mágneseket a lánc közeléből, aztán Enter> ")
-    print("\n  Ugyanaz a lánc, csökkenő SPI-órajelen. Ha lassabban hosszabb,")
-    print("  a baj a jelalakkal van, nem a huzalozással.\n")
+    """Clock sweep: is the fault in the wiring or in signal integrity?"""
+    input("Move the magnets away from the chain, then press Enter> ")
+    print("\n  The same chain at decreasing SPI clock rates. If it is longer when slower,")
+    print("  the problem is the signal shape, not the wiring.\n")
 
     rows = []
     for baud in SPEEDS:
@@ -918,7 +918,7 @@ def cmd_speed(board):
             first_bad = sample[hi] if hi < len(sample) else 0
         rows.append((baud, lo, hi))
         colour = GREEN if lo == hi else YELLOW
-        print("  %7d Hz   %shossz %-7s%s  első rossz bájt 0x%02X"
+        print("  %7d Hz   %slength %-7s%s  first bad byte 0x%02X"
               % (baud, colour, span, OFF, first_bad))
     board.close_chain()
 
@@ -932,31 +932,31 @@ def cmd_speed(board):
 
     # Longest chain wins; among equals, the FASTEST clock that achieves it.
     best = max(slower, key=lambda r: (r[1], r[0]))
-    print("\n=== összegzés ===")
+    print("\n=== summary ===")
     if unstable_fast:
-        print("%s%d Hz fölött instabil — ez várható, a lánc %d Hz-re van "
-              "méretezve, nem jelent hibát.%s"
+        print("%sUnstable above %d Hz — this is expected, the chain is designed for "
+              "%d Hz and it is not a fault.%s"
               % (DIM, config.SPI_BAUD, config.SPI_BAUD, OFF))
     if best[1] > baseline:
-        print("%sLassabb órajelen hosszabb a lánc (%d -> %d node).%s"
+        print("%sThe chain is longer at a slower clock (%d -> %d nodes).%s"
               % (YELLOW, baseline, best[1], OFF))
-        print("  Ez %sjelintegritás%s, nem szakadás — ezért tűnnek jónak a "
-              "multiméteres mérések." % (BOLD, OFF))
-        print("  Sorrendben: 1) 100 Ohm soros ellenallas a CLK es a LOAD "
-              "vonalba, az ESP32 labanal;")
-        print("              2) ha ez kevés, SPI_BAUD = %d a config.py-ban."
+        print("  This is %ssignal integrity%s, not an open circuit — that is why the "
+              "multimeter measurements look good." % (BOLD, OFF))
+        print("  In order: 1) 100 Ohm series resistor in the CLK and LOAD "
+              "lines, at the ESP32 pin;")
+        print("              2) if that is not enough, SPI_BAUD = %d in config.py."
               % best[0])
     elif all(r[1] == r[2] == baseline for r in slower):
-        print("A hossz %d Hz-től lefelé mindenhol %d, és stabil."
+        print("The length is %d from %d Hz downward everywhere, and stable."
               % (config.SPI_BAUD, baseline))
-        print("  Ez %snem órajel-probléma.%s" % (BOLD, OFF))
+        print("  This is %snot a clock problem.%s" % (BOLD, OFF))
         extent = chain_extent(sample) if HW_REV == 2 else baseline
         if not report_pin_faults(sample, extent):
-            print("  %sHa ennél több node-od van, a %d. bekötését nézd meg "
+            print("  %sIf you have more nodes than this, check the wiring of node %d "
                   "(3V3, GND, DATA).%s" % (DIM, extent + 1, OFF))
     else:
-        print("A hossz ingadozik, de nem javul lassítva — kontakthiba a "
-              "valószínű ok. Futtasd a %swiggle%s parancsot." % (BOLD, OFF))
+        print("The length fluctuates but does not improve when slowed — a contact fault is "
+              "the likely cause. Run the %swiggle%s command." % (BOLD, OFF))
 
 
 # --------------------------------------------------------------------------
@@ -964,11 +964,11 @@ def cmd_speed(board):
 # --------------------------------------------------------------------------
 
 def cmd_raw(board):
-    """Nyers bájtsor élőben — debughoz."""
-    raw = input("Hány bájtot olvassak? Enter = %d> " % PROBE_LEN).strip()
+    """Raw byte stream live — for debugging."""
+    raw = input("How many bytes to read? Enter = %d> " % PROBE_LEN).strip()
     n = int(raw) if raw.isdigit() else PROBE_LEN
     board.open(n)
-    print("  %sBármely billentyű = vége.%s\n" % (DIM, OFF))
+    print("  %sAny key = done.%s\n" % (DIM, OFF))
     try:
         with Cbreak() as k:
             k.drain()
@@ -1038,7 +1038,7 @@ def first_fault(hist, extent):
         if i >= extent and is_end_marker(hist[i]):
             break
         state, why = _verdict(hist[i])
-        if state != "jó":
+        if state != "PASS":
             return i, state, why
     return None, None, None
 
@@ -1046,12 +1046,12 @@ def first_fault(hist, extent):
 def where(node):
     """Human bearings for a node number: its row, and the square above it."""
     row, col = divmod(node - 1, 8)
-    place = "%d. sor %d. node-ja" % (row + 1, col + 1)
+    place = "row %d, node %d" % (row + 1, col + 1)
     try:
         sq2node = square_to_node(8, 8)
         for square, n in sq2node.items():
             if n == node - 1:
-                place += ", %s mező alatt" % (
+                place += ", under square %s" % (
                     "abcdefgh"[square % 8] + str(square // 8 + 1))
                 break
     except Exception:                  # noqa: BLE001 - bearings are a bonus
@@ -1070,43 +1070,43 @@ def _verdict(counter):
     finding -- so the tool must not collapse them into "bad".
     """
     if set(counter) == {NO_MAGNET}:
-        return "jó", ""
+        return "PASS", ""
     if HW_REV == 2 and all(classify(byte) in ("idle", "piece") for byte in counter):
         stray = next((byte for byte in counter if untidy(byte)), None)
         if stray is not None:
-            return "jó", "lebegő nem használt láb (0x%02X) — a mező működik" % stray
-        return "jó", ""
+            return "PASS", "floating unused pin (0x%02X) — the square works" % stray
+        return "PASS", ""
     if len(counter) > 1:
-        return "INGADOZIK", "szakadós forrasztás — ezt forraszd újra"
+        return "FLAKY", "intermittent solder joint — reflow this one"
     byte, = counter
     state = classify(byte)
     if state == "frozen":
-        return "BEFAGYOTT", "nem tol: nincs CLK ezen a node-on"
+        return "FROZEN", "not shifting: no CLK on this node"
     if state == "dead":
-        return "HALOTT", explain_idle(byte)
+        return "DEAD", explain_idle(byte)
     if byte == MAGNET:
-        return "HALOTT", "nincs táp/DATA, vagy mágnes van rajta"
+        return "DEAD", "no power/DATA, or a magnet is on it"
     if state == "idle":
-        return "jó", "lebegő nem használt láb (0x%02X) — a mező működik" % byte
-    return "HIBÁS", "váratlan bájt"
+        return "PASS", "floating unused pin (0x%02X) — the square works" % byte
+    return "FAIL", "unexpected byte"
 
 
 def cmd_scan(board):
-    """Melyik node a hibás — bájt-eloszlás több tucat olvasásból."""
-    input("Vedd el a mágneseket a lánc közeléből, aztán Enter> ")
+    """Which node is faulty — byte distribution over several dozen reads."""
+    input("Move the magnets away from the chain, then press Enter> ")
     board.open(PROBE_LEN)
-    print("  %d olvasás..." % SCAN_FRAMES)
+    print("  %d reads..." % SCAN_FRAMES)
     hist, lengths = sample_hist(board)
     longest = max(lengths)
     extent = scan_extent(hist, lengths)
-    print("\n  hossz: %s" % ", ".join(
-        "%d node (%dx)" % (n, c) for n, c in sorted(lengths.items())))
+    print("\n  length: %s" % ", ".join(
+        "%d nodes (%dx)" % (n, c) for n, c in sorted(lengths.items())))
     warn_unstable(set(lengths))
 
     # One node past the end too: a frozen node is invisible in the length,
     # because it is the very thing that hides everything behind it.
     bad = []
-    print("\n  %-5s %-24s %s" % ("node", "bájtok", "állapot"))
+    print("\n  %-5s %-24s %s" % ("node", "bytes", "state"))
     for i in range(min(extent + 1, PROBE_LEN)):
         counter = hist[i]
         if i >= extent and is_end_marker(counter):
@@ -1114,23 +1114,23 @@ def cmd_scan(board):
         state, why = _verdict(counter)
         bytes_seen = " ".join("%02X×%d" % kv for kv in
                               sorted(counter.items(), key=lambda kv: -kv[1]))
-        colour = GREEN if state == "jó" else (
-            YELLOW if state == "INGADOZIK" else RED)
+        colour = GREEN if state == "PASS" else (
+            YELLOW if state == "FLAKY" else RED)
         print("  %-5d %-24s %s%s%s %s%s%s"
               % (i + 1, bytes_seen, colour, state, OFF, DIM, why, OFF))
-        if state != "jó":
+        if state != "PASS":
             bad.append(i + 1)
 
     print("")
     if not bad and longest == 0:
-        print("  %sNem látok élő node-ot; a lánc eleje 0x00.%s" % (RED, OFF))
+        print("  %sNo live node found; the chain starts with 0x00.%s" % (RED, OFF))
     elif not bad:
-        print("  %s%sMind a %d node hibátlan.%s" % (BOLD, GREEN, longest, OFF))
+        print("  %s%sAll %d nodes are fine.%s" % (BOLD, GREEN, longest, OFF))
     else:
-        print("  %sJavítandó node-ok: %s%s"
+        print("  %sNodes to fix: %s%s"
               % (BOLD, ", ".join(str(x) for x in bad), OFF))
-        print("  %sA legkisebb sorszámút javítsd először — az elfedi a "
-              "mögötte lévőket.%s" % (DIM, OFF))
+        print("  %sFix the lowest-numbered one first — it masks the "
+              "ones behind it.%s" % (DIM, OFF))
     board.close_chain()
 
 
@@ -1139,7 +1139,7 @@ def cmd_scan(board):
 # --------------------------------------------------------------------------
 
 def _probe(a, b, what):
-    print("     csipogó: %s%s%s  <->  %s%s%s   (%s)"
+    print("     continuity: %s%s%s  <->  %s%s%s   (%s)"
           % (BOLD, a, OFF, BOLD, b, OFF, what))
 
 
@@ -1152,75 +1152,75 @@ def _diag_frozen(board, k):
     changes the byte.  That single observation separates a missing clock
     from a missing supply or load pulse, with no meter at all.
     """
-    print("  A %d. node bájtja befagyott (0xFF): a shift regiszter nem tol." % k)
-    print("  %sTedd rá a mágnest erre az egy node-ra%s (%s), aztán Enter> "
+    print("  The byte of node %d is frozen (0xFF): the shift register is not shifting." % k)
+    print("  %sPut the magnet on this one node%s (%s), then press Enter> "
           % (BOLD, OFF, where(k)), end="")
     input()
     hist, _ = sample_hist(board, 12)
     seen = set(hist[k - 1])
-    print("     olvasva: %s" % " ".join("%02X" % x for x in sorted(seen)))
+    print("     read: %s" % " ".join("%02X" % x for x in sorted(seen)))
 
     if seen and max(seen) < 0x80:
-        print("\n  %sA bájt reagált a mágnesre.%s" % (GREEN, OFF))
-        print("  Tehát a node %skapja a 3V3-at és a LOAD-ot%s, és a DATA-ja "
-              "eljut visszafelé." % (BOLD, OFF))
-        print("  %sEgyetlen hibás vonal marad: a CLK.%s" % (BOLD + RED, OFF))
-        print("  Javítandó: a %d. és %d. node közti %sCLK%s szakasz, "
-              "elsőként a %d. node padja (az a frissebb forrasztás)."
+        print("\n  %sThe byte reacted to the magnet.%s" % (GREEN, OFF))
+        print("  So the node %sgets 3V3 and LOAD%s, and its DATA "
+              "makes it back down the chain." % (BOLD, OFF))
+        print("  %sOnly one faulty line remains: CLK.%s" % (BOLD + RED, OFF))
+        print("  To fix: the segment between node %d and node %d (%sCLK%s), "
+              "starting with the pad of node %d (the more recent solder joint)."
               % (k - 1, k, BOLD, OFF, k))
-        _probe("%d. node CLK pad" % (k - 1), "%d. node CLK pad" % k,
-               "ha nem csipog, megvan")
-        _probe("ESP32 GPIO22", "%d. node CLK pad" % k,
-               "ha ez sem csipog, a szakadás feljebb van")
+        _probe("node %d CLK pad" % (k - 1), "node %d CLK pad" % k,
+               "if it does not beep, found it")
+        _probe("ESP32 GPIO22", "node %d CLK pad" % k,
+               "if this does not beep either, the open is further up")
         return
 
-    print("\n  %sA bájt nem reagált a mágnesre.%s" % (YELLOW, OFF))
-    print("  Akkor nem csak a CLK hiányzik: a LOAD vagy a táp sem ér oda.")
-    print("  Sorrendben mérd:")
-    _probe("%d. node 3V3 pad" % k, "GND", "~3 V kell; 0 V = szakadt táp")
-    _probe("ESP32 GPIO21", "%d. node LOAD pad" % k, "LOAD vonal")
-    _probe("ESP32 GPIO22", "%d. node CLK pad" % k, "CLK vonal")
+    print("\n  %sThe byte did not react to the magnet.%s" % (YELLOW, OFF))
+    print("  Then CLK is not the only thing missing: LOAD or power does not arrive either.")
+    print("  Measure in this order:")
+    _probe("node %d 3V3 pad" % k, "GND", "~3 V expected; 0 V = open supply")
+    _probe("ESP32 GPIO21", "node %d LOAD pad" % k, "LOAD line")
+    _probe("ESP32 GPIO22", "node %d CLK pad" % k, "CLK line")
 
 
 def _diag_dead(k, byte):
     """Follow up on a steady invalid byte."""
-    print("  A %d. node bájtja mindig 0x%02X." % (k, byte))
+    print("  The byte of node %d is always 0x%02X." % (k, byte))
     if HW_REV == 2:
         print("  %s" % explain_idle(byte))
-    print("  A DS-en 100k lehúzás van, ezért a %snyitott DATA is 0x00%s-t ad, "
-          "nem 0xFF-et." % (BOLD, OFF))
-    print("  Két lehetőség, ebben a sorrendben:")
-    _probe("%d. node 3V3 pad" % k, "GND", "~3 V kell; 0 V = nincs táp")
-    _probe("%d. node DATA-ki (Q7)" % k, "%d. node DATA-be (DS)" % (k - 1),
-           "a visszafelé menő DATA szakasz")
+    print("  DS has a 100k pull-down, so an %sopen DATA also reads 0x00%s, "
+          "not 0xFF." % (BOLD, OFF))
+    print("  Two possibilities, in this order:")
+    _probe("node %d 3V3 pad" % k, "GND", "~3 V expected; 0 V = no power")
+    _probe("node %d DATA out (Q7)" % k, "node %d DATA in (DS)" % (k - 1),
+           "the DATA segment running back down the chain")
     if HW_REV == 2:
-        print("  %sHa a táp és a DATA jó, mérd meg a CLK/LOAD jelet és az U2 "
-              "11-es lábán a 3V3-at.%s" % (DIM, OFF))
+        print("  %sIf power and DATA are good, measure the CLK/LOAD signal and the 3V3 "
+              "on pin 11 of U2.%s" % (DIM, OFF))
     else:
-        print("  %sHa a táp és a DATA is jó, akkor a node U2-je (74HC165) halott, "
-              "vagy mágnes van rajta.%s" % (DIM, OFF))
+        print("  %sIf power and DATA are also good, then the U2 (74HC165) of the node is dead, "
+              "or a magnet is on it.%s" % (DIM, OFF))
 
 
 def _diag_flaky(k, counter):
     """Several different values from one position: contact, not wiring."""
-    print("  A %d. node bájtja %singadozik%s: %s"
+    print("  The byte of node %d is %sflaky%s: %s"
           % (k, YELLOW, OFF,
              " ".join("%02X×%d" % kv for kv in sorted(counter.items(),
                                                       key=lambda kv: -kv[1]))))
-    print("  Ingadozás = %sszakadós kontaktus%s, nem szakadás. Multiméterrel "
-          "jónak fog tűnni, mert a mérés közben épp érintkezik."
+    print("  Flaky = %sintermittent contact%s, not an open circuit. It will look "
+          "good with a multimeter, because it happens to make contact during the measurement."
           % (BOLD, OFF))
-    print("  Javítandó: a %d. és %d. node közti %smind az öt%s forrasztás, "
-          "mindkét végén." % (k - 1, k, BOLD, OFF))
-    print("  %sUtána rögzítsd a node-ot mechanikusan, különben visszajön.%s"
+    print("  To fix: between node %d and node %d, %sall five%s solder joints, "
+          "at both ends." % (k - 1, k, BOLD, OFF))
+    print("  %sThen secure the node mechanically, otherwise it will come back.%s"
           % (DIM, OFF))
 
 
 def cmd_diag(board):
-    """Hol a hiba — a hibás node-tól a konkrét vonalig."""
-    input("Vedd el a mágneseket a lánc közeléből, aztán Enter> ")
+    """Where is the fault — from the faulty node down to the specific line."""
+    input("Move the magnets away from the chain, then press Enter> ")
     board.open(PROBE_LEN)
-    print("  %d olvasás..." % SCAN_FRAMES)
+    print("  %d reads..." % SCAN_FRAMES)
     hist, lengths = sample_hist(board)
     longest = max(lengths)
     warn_unstable(set(lengths))
@@ -1228,40 +1228,40 @@ def cmd_diag(board):
     i, state, _why = first_fault(hist, scan_extent(hist, lengths))
     if i is None:
         if longest == 0:
-            print("  %sNem látok élő node-ot; a lánc eleje 0x00.%s" % (RED, OFF))
+            print("  %sNo live node found; the chain starts with 0x00.%s" % (RED, OFF))
             board.close_chain()
             return
-        print("\n  %s%sMind a %d node hibátlan — nincs mit keresni.%s"
+        print("\n  %s%sAll %d nodes are fine — nothing to look for.%s"
               % (BOLD, GREEN, longest, OFF))
         # A soft reset restarts the ESP32 but never the nodes: they stay on
         # 3V3 across it.  A node that came up on a marginal supply (parasitic
         # power through the CLK/LOAD protection diodes, say) still clocks out
         # the expected idle byte, because the 74HC165 works before the sensor
         # does -- so the chain looks perfect and no square ever triggers.
-        print("  %sHa a lánc hibátlan, de egy mező sem érzékel mágnest: "
-              "húzd ki és dugd vissza az USB-t.%s" % (DIM, OFF))
-        print("  %sA soft reset csak az ESP32-t indítja újra, a node-okat "
-              "nem — azoknak igazi power cycle kell.%s" % (DIM, OFF))
+        print("  %sIf the chain is fine but no square detects a magnet: "
+              "unplug and replug the USB.%s" % (DIM, OFF))
+        print("  %sA soft reset restarts only the ESP32, not the nodes — "
+              "they need a real power cycle.%s" % (DIM, OFF))
         board.close_chain()
         return
 
     k = i + 1
-    print("\n  %sElső hibás pozíció: %d. node%s — %s"
+    print("\n  %sFirst faulty position: node %d%s — %s"
           % (BOLD, k, OFF, where(k)))
     if k > 1:
-        print("  %sAz előtte lévő %d node hibátlan, tehát a hiba a "
-              "%d->%d átmenetben van.%s" % (DIM, k - 1, k - 1, k, OFF))
+        print("  %sThe %d nodes before it are fine, so the fault is in the "
+              "%d->%d transition.%s" % (DIM, k - 1, k - 1, k, OFF))
     print("")
 
-    if state == "INGADOZIK":
+    if state == "FLAKY":
         _diag_flaky(k, hist[i])
-    elif state == "BEFAGYOTT":
+    elif state == "FROZEN":
         _diag_frozen(board, k)
     else:
         _diag_dead(k, next(iter(hist[i])))
 
-    print("\n  %sJavítás után: make diag újra. A mögötte lévő node-okról "
-          "addig semmit nem tudunk.%s" % (DIM, OFF))
+    print("\n  %sAfter fixing: run make diag again. We know nothing about the nodes "
+          "behind it until then.%s" % (DIM, OFF))
     board.close_chain()
 
 
@@ -1275,14 +1275,14 @@ SWEEP_HOLD_FRAMES = 3   # frames a reading must hold before it counts
 
 
 def cmd_sweep(board):
-    """Vezetett teszt: a tábla megmondja, hova tedd a bábut."""
+    """Guided test: the board tells you where to put the piece."""
     import config
 
     rows, cols = config.NODE_ROWS, config.NODE_COLS
     n, _, _ = probe_span(board)
     board.close_chain()
     if n == 0:
-        print("  %sNem látok élő node-ot.%s" % (RED, OFF))
+        print("  %sNo live node found.%s" % (RED, OFF))
         return
     sq2node = square_to_node(rows, cols)
     node2sq = {node: sq for sq, node in sq2node.items()}
@@ -1296,9 +1296,9 @@ def cmd_sweep(board):
     log = open(path, "w", buffering=1)
     log.write("# chessbit sweep, %d node\n" % n)
 
-    print("  Egy bábut tologatsz végig a láncon. A kiemelt mezőre tedd.")
-    print("  %sEnter/s = kihagyás · q = vége%s" % (DIM, OFF))
-    print("  napló: %s" % os.path.relpath(path, REPO))
+    print("  You slide one piece along the chain. Put it on the highlighted square.")
+    print("  %sEnter/s = skip · q = done%s" % (DIM, OFF))
+    print("  log: %s" % os.path.relpath(path, REPO))
 
     results = {}
     reach, height = 0, 0
@@ -1321,13 +1321,13 @@ def cmd_sweep(board):
                     state = want
                     lines = draw_board(data, n, sq2node, reach, square)
                     if live:
-                        lines.append("  %s%s%s — tedd rá a bábut   %s(%d/%d kész)%s"
+                        lines.append("  %s%s%s — put the piece on it   %s(%d/%d done)%s"
                                      % (BOLD, name, OFF, DIM, node, n, OFF))
                     else:
-                        lines.append("  %s%s%s — %sez a node nem válaszol, "
-                                     "nem tesztelhető%s   %s(s = tovább)%s"
+                        lines.append("  %s%s%s — %sthis node does not respond, "
+                                     "cannot be tested%s   %s(s = next)%s"
                                      % (BOLD, name, OFF, RED, OFF, DIM, OFF))
-                    lines.append("  %snode %d · bájt 0x%02X%s"
+                    lines.append("  %snode %d · byte 0x%02X%s"
                                  % (DIM, node + 1, byte, OFF))
                     height = redraw(lines, height)
 
@@ -1340,10 +1340,10 @@ def cmd_sweep(board):
                     if key is not None:
                         if key.lower() == "q":
                             raise KeyboardInterrupt
-                        results[name] = "néma" if not live else "kihagyva"
+                        results[name] = "silent" if not live else "skipped"
                         log.write("%-3s node %2d  %s  0x%02X  %.0fs\n"
                                   % (name, node + 1,
-                                     "NEMA" if not live else "SKIP", byte,
+                                     "SILENT" if not live else "SKIP", byte,
                                      time.time() - started))
                         break
                     time.sleep(POLL_S)
@@ -1352,7 +1352,7 @@ def cmd_sweep(board):
                 while results[name] == "ok" and classify(data[node]) == "piece":
                     data = board.read_bytes()
                     lines = draw_board(data, n, sq2node, reach, square)
-                    lines.append("  %s%s rendben%s — vedd le a bábut"
+                    lines.append("  %s%s OK%s — remove the piece"
                                  % (GREEN, name, OFF))
                     lines.append("")
                     height = redraw(lines, height)
@@ -1368,24 +1368,24 @@ def cmd_sweep(board):
         log.close()
 
     bad = [sq for sq, verdict in results.items() if verdict != "ok"]
-    print("\n  %s%d mező rendben%s a %d-ből."
+    print("\n  %s%d squares OK%s out of %d."
           % (GREEN, len(results) - len(bad), OFF, n))
     if bad:
-        print("  %snem reagált: %s%s" % (RED, " ".join(bad), OFF))
-    print("  napló: %s" % os.path.relpath(path, REPO))
+        print("  %sdid not respond: %s%s" % (RED, " ".join(bad), OFF))
+    print("  log: %s" % os.path.relpath(path, REPO))
 
 
 COMMANDS = [
-    ("1", "node", "Node teszt", "kész lapok egyesével a jigen", cmd_node),
-    ("2", "chain", "Lánc teszt", "egymásba fűzött node-ok végigmérése", cmd_chain),
-    ("3", "mapping", "Mező-hozzárendelés", "melyik node melyik mező alatt", cmd_mapping),
-    ("4", "wiggle", "Kontakt-keresés", "szakadó forrasztás a lánc hosszából", cmd_wiggle),
-    ("5", "board", "Élő tábla", "8x8 nézet, melyik mezőn van bábu", cmd_board),
-    ("6", "speed", "Órajel-sweep", "jelintegritás vagy bekötés?", cmd_speed),
-    ("7", "raw", "Nyers olvasás", "bájtsor élőben, debughoz", cmd_raw),
-    ("8", "scan", "Node-lista", "melyik node hibás és miért", cmd_scan),
-    ("9", "diag", "Hibakeresés", "melyik átmenet, melyik vonal", cmd_diag),
-    ("10", "sweep", "Vezetett teszt", "a tábla mondja, hova tedd a bábut", cmd_sweep),
+    ("1", "node", "Node test", "finished boards one at a time on the jig", cmd_node),
+    ("2", "chain", "Chain test", "measure nodes wired together end to end", cmd_chain),
+    ("3", "mapping", "Square mapping", "which node is under which square", cmd_mapping),
+    ("4", "wiggle", "Contact hunt", "intermittent joint from the chain length", cmd_wiggle),
+    ("5", "board", "Live board", "8x8 view, which square has a piece", cmd_board),
+    ("6", "speed", "Clock sweep", "signal integrity or wiring?", cmd_speed),
+    ("7", "raw", "Raw read", "live byte stream, for debugging", cmd_raw),
+    ("8", "scan", "Node list", "which node is faulty and why", cmd_scan),
+    ("9", "diag", "Fault finding", "which transition, which line", cmd_diag),
+    ("10", "sweep", "Guided test", "the board says where to put the piece", cmd_sweep),
 ]
 BY_NAME = {c[1]: c for c in COMMANDS}
 BY_KEY = {c[0]: c for c in COMMANDS}
@@ -1396,19 +1396,19 @@ def menu(board):
         print("\n%schessbit bench%s  %s%s%s" % (BOLD, OFF, DIM, board.port, OFF))
         for key, _name, title, blurb, _fn in COMMANDS:
             print("  %s%s%s  %-16s %s%s%s" % (BOLD, key, OFF, title, DIM, blurb, OFF))
-        print("  %sq%s  Kilépés" % (BOLD, OFF))
+        print("  %sq%s  Quit" % (BOLD, OFF))
         choice = input("\n> ").strip().lower()
         if choice in ("q", "quit", "exit"):
             return
         cmd = BY_KEY.get(choice) or BY_NAME.get(choice)
         if cmd is None:
-            print("  ismeretlen: %r" % choice)
+            print("  unknown: %r" % choice)
             continue
         print("\n%s%s%s — %s" % (BOLD, cmd[2], OFF, cmd[3]))
         try:
             cmd[4](board)
         except KeyboardInterrupt:
-            print("\n  megszakítva")
+            print("\n  interrupted")
         finally:
             board.close_chain()
 
@@ -1416,8 +1416,8 @@ def menu(board):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("command", nargs="?", choices=sorted(BY_NAME),
-                    help="parancs neve; elhagyva menüt nyit")
-    ap.add_argument("--port", help="soros port (alapból automatikus)")
+                    help="command name; opens the menu if omitted")
+    ap.add_argument("--port", help="serial port (auto-detected by default)")
     args = ap.parse_args()
 
     board = Board(find_port(args.port))

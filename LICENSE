@@ -1,0 +1,54 @@
+chessbit — licensing
+====================
+
+Copyright (c) 2026 Istvan Jano
+
+chessbit is **free for noncommercial use**. Any **commercial** use requires the
+copyright holder's prior written permission.
+
+Two licenses apply, split by the kind of material:
+
+| Material | Paths | License |
+|---|---|---|
+| Software | `firmware/`, `tools/`, `hardware/generator/`, `hardware/sim/`, `hardware/wokwi/`, `hardware/freeze_release.py`, `Makefile` | PolyForm Noncommercial License 1.0.0 — see [LICENSE-CODE.md](LICENSE-CODE.md) |
+| Hardware design and documentation | `hardware/kicad/`, `hardware/releases/`, `hardware/bom.csv`, `hardware/*.md`, `docs/`, `README.md` | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International — see [LICENSE-HARDWARE-DOCS.txt](LICENSE-HARDWARE-DOCS.txt) |
+
+Required Notice: Copyright (c) 2026 Istvan Jano (https://github.com/janoist1/chessbit)
+
+
+Allowed without asking
+----------------------
+
+- Building chessbit for yourself: personal projects, hobby, private study,
+  experiment and testing.
+- Use by schools, universities, public research bodies and other noncommercial
+  organizations, including in teaching and published research.
+- Modifying the designs and the code, and publishing your modifications — keep
+  the copyright notices, and keep the hardware and documentation parts under
+  CC BY-NC-SA 4.0 (attribution, same license, noncommercial).
+- Having PCBs manufactured for your own noncommercial build (ordering the
+  gerbers from a fab house for yourself is fine).
+
+
+Needs written permission
+------------------------
+
+- Selling boards, bare or assembled PCBs, kits or complete chessboards derived
+  from these designs.
+- Using chessbit, or a derivative of it, in a commercial product, a paid
+  service, a rental, or a paid installation.
+- Manufacturing or integrating it on behalf of a company for commercial
+  purposes, or any other use primarily directed towards commercial advantage or
+  monetary compensation.
+
+To ask for a commercial license, open an issue at
+https://github.com/janoist1/chessbit/issues or contact the maintainer
+(@janoist1) on GitHub. Commercial terms are negotiable — asking is welcome.
+
+
+No warranty
+-----------
+
+The designs, the documentation and the software are provided as is, without
+warranty or condition of any kind. Building electronics, handling strong NdFeB
+magnets and modifying your own chessboard are at your own risk.

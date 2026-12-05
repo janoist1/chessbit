@@ -21,3 +21,6 @@ fp-info-cache
 
 # local Claude Code session settings (reveals the local tool setup)
 .claude/settings.local.json
+
+# Hungarian learning/explainer docs written for the maintainer (not part of the shared docs)
+/docs/learning-hu/

@@ -12,6 +12,23 @@
 
 > Addendum (implementation): the final strip layout is 26 mm wide (not the 22 mm assumed below), i.e. a 50 mm-pitch strip is 400×26 mm (~15:1); R6 aspect-ratio risk is correspondingly milder.
 
+> Addendum 3 (node v2, 2026-12-05): v2 is recommended for new node builds.
+> The 20 × 20 mm outline leaves wiring clearance near a 24 mm square pitch.
+> The two seven-pad solder rows add 5 V and LED data, and local decoupling
+> moves next to the ICs. Mounting holes were removed because the build uses
+> foam tape. The optional WS2812B 5050 is soldered by hand after hot air.
+> For a sensor-only build, leave the LED unpopulated, bridge `JP1` to pass
+> LED data through, and use five conductors on the same board.
+>
+> The deciding feature is the D0 marker. v2 ties D0 to 3V3 so a live node
+> can be counted whether its square is occupied or empty. On v1, an occupied
+> square and a dead node both read `0x00`. v2 has passed design verification
+> and has yet to be fabricated. v1 remains a choice for builders with boards
+> in hand or who want the proven build (150 fabricated, 32 assembled and
+> reading correctly). **Never mix v1 and v2 nodes in one chain.** A
+> straight-across hop connects v2's 5 V to v1's GND. See [VERSIONS.md](VERSIONS.md)
+> for the full revision record and the open system-level checks.
+
 Date: 2026-07-23. Basis: 5 specialist reports, cross-checked. Conflicts found and resolved: 3 (magnet size, connector pin count, prior-art sensor variant).
 
 ## Cross-check results

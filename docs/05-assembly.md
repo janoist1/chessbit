@@ -1,18 +1,20 @@
 # Assembly and calibration
 
-Installing the node modules under an existing wooden board, step by step: bench rig, magnets in the pieces, carrier panel with drill template, mounting the modules, the soldered wire chain, first power-up, and setting up the square mapping. Component sourcing is covered in the [bill of materials](02-components.md), the background of the decisions and the R1–R10 risks in the [decision log](../hardware/DECISIONS.md). The steps that differ for the strip build are summarized in the [subsection](#alternative-strip-build) at the end of this chapter.
+Choose v2 for new builds because its marker bit identifies live nodes during bring-up, even in a sensor-only build. Choose v1 if you already have boards or want the design proven in fabrication and bring-up. This guide covers both node revisions and the [strip alternative](#alternative-strip-build). See the [BOM](02-components.md), [decision log](../hardware/DECISIONS.md), and [revision record](../hardware/VERSIONS.md).
 
 ## Bench rig: single-square test BEFORE the full build
 
 **This is the most important risk-reduction step of the project (R1).** All the magnetic margin in the design is calculated for the center (axis) of the square; 10–15 mm to the side of the center, the field drops to a fraction. The 57 mm squares strongly tempt you to set a piece down off-center, exactly where the margin is smallest.
 
-With the node build the bench rig is simpler than ever: **a single node module + ESP32**, and you are done. Connect the module's five CTRL pads to the ESP32 (see the [wiring table](#esp32-wiring) below), set `NODE_ROWS = 1` and `NODE_COLS = 1` in [`firmware/config.py`](../firmware/config.py), then watch square a1 with the monitor's `raw` command. If you do not even have a PCB at hand, the traditional route works too: a DRV5032FALPG (TO-92, hand-solderable; see [alternatives](02-components.md#alternatives)) + 100 nF decoupling on a breadboard, with an LED or a multimeter on its output.
+Connect one node to the ESP32 using the five sensing signals for its revision. Set `NODE_ROWS = 1`, `NODE_COLS = 1`, `NODES_FROM_RANK8 = False`, `NODE_FIRST_IS_FILE_H = False`, and the matching `NODE_HW_REV` in `firmware/config.py`, then watch a1 with the monitor's `raw` command. If you have no node PCB, use a DRV5032FALPG (TO-92) and a 100 nF decoupling capacitor on a breadboard, with an LED or multimeter on its output. See the [wiring table](#esp32-wiring) and [sensor alternatives](02-components.md#alternatives).
 
 Before committing to the full 64-module build:
 
 1. Place the sensor **under the real board**, at the board's **thickest** point, with the real layer stack (wood + felt + 1 mm foam tape + housing ≈ wood + 2–3 mm air gap).
 2. Test with a real piece that already has its magnet installed, and not only at the center of the square: **also place the piece in the corner of the square**.
-3. If the piece placed in the corner does not switch reliably: you need a larger magnet (10×3 mm) or a milled pocket BEFORE committing to the full board. The 12×1 mm steel flux concentrator disc seen in older projects is an unproven experiment for a retrofit (it may even draw the field away from the sensor); do not rely on it.
+3. If a piece at the corner fails to switch reliably, reduce the gap with a milled pocket or use a larger magnet where the square pitch permits it. See the [thick-board rule](#thick-board-rule).
+
+**Near a 24 mm square pitch**, build a 3×3 pilot fixture at the actual pitch, gap, and materials. Check that the center square reads empty with its eight neighbors occupied, then check that it detects its own piece. Neighboring magnets can add enough field to trigger an empty square at this pitch. See the [pre-manufacture review](../hardware/VERSIONS.md#pre-manufacture-review-2026-12-05).
 
 ## Checking for hidden metal (R7)
 
@@ -42,39 +44,38 @@ One 8×3 mm NdFeB disc (N42, or N45 where available) per piece goes into the bas
 | 3–4 mm deep milled pocket in the underside of the board under every square center | any square size |
 | 10×3 mm N42 magnet instead of 8×3 | only for squares ≥45 mm (crosstalk!) |
 
-For squares ≤45 mm, 6×3 N42 is the default anyway (crosstalk margin); there, with thick wood, only the milled pocket remains.
+For squares ≤45 mm, D2 specifies 6×3 mm N42 for crosstalk margin. With thick wood, reduce the gap with a milled pocket. Near 24 mm, use the 3×3 fixture above to validate the actual magnet and gap.
+
+## Populating the node PCBs
+
+1. Stencil-print paste and hot-air solder the Hall switch, shift register, and passives. On v2, the stencil has no apertures under D1. See the [stencil specification](04-pcb.md#node-panels-and-stencils).
+2. **v2 with LED:** after the hot-air pass, hand-solder the WS2812B 5050. Align the package chamfer with the clipped corner of the silkscreen at pad 3 (GND). Pad 1 is marked `VDD` at the opposite corner. Leave `JP1` open where an LED is fitted.
+3. **Sensor-only v2:** leave D1 unpopulated and bridge `JP1` to pass LED data through. Use the same PCB and run only the five sensing conductors. v1 has neither D1 nor the LED rail.
 
 ## Carrier panel and drill template
 
 The modules do not go directly onto the board but onto a rigid carrier panel (D9): this mechanically locks in the square-to-sensor alignment.
 
 1. **Material:** 4–6 mm MDF or plywood, cut to the size of the cavity under the board.
-2. **Drill template for the square centers:** mark all 64 square centers and the per-module mounting holes from **a single** CAD template, exactly matching the square pitch, so that the error does not accumulate. On the node module the sensor sits at the exact center of the PCB (marked by a silkscreen crosshair); on the 24 mm panel the two M2 holes (H1–H2, 2.2 mm) are ±6.4 mm horizontally from the center and 9.0 mm above the center vertically; the exact positions can be derived from the [PCB generator](../hardware/generator/generate_node_pcb.py).
+2. **Template:** mark all 64 square centers from a single CAD template at the exact square pitch. If screwing down v1 nodes, mark their two M2 holes (H1–H2, 2.2 mm) from the same template, ±6.4 mm horizontally from center and 9.0 mm above center. See the [v1 PCB generator](../hardware/generator/generate_node_pcb.py).
 3. **Reference lines:** mark the lines of the square grid relative to the edge of the board before fixing anything.
 
 ## Mounting the node modules
 
-- **Sensor (crosshair) facing up**, with the crosshair on the square center.
-- Fix with **nylon M2 screws** or with adhesive / 1 mm double-sided foam tape. **Steel screws are FORBIDDEN** next to the sensor; they distort or draw off the magnetic field (the same principle as with hidden metal, R7).
-- Wire ends soldered into the pad rows and the optional pin header legs must be trimmed to ≤1 mm (layer-thickness creep, R2).
+- **Sensor facing up**, with the center of the PCB aligned to the center of the square.
+- **v2 has no mounting holes.** The only supported mounting method is 1 mm double-sided foam tape on the carrier.
+- **v1** supports 1 mm double-sided foam tape or nylon M2 screws. Steel near the sensor distorts the magnetic field (R7).
+- Trim any soldered wire ends that protrude above the board to ≤1 mm (layer-thickness creep, R2).
 
 ## Wiring: the soldered chain
 
-Every module carries two 5-pad solder rows with identical assignment (top to bottom, 2.54 mm pitch):
+> **Never mix v1 and v2 nodes in one chain.** A straight-across connection joins v2's 5 V to v1's GND. Read the revision on the silkscreen and use the [matching pad order](03-electronics.md#pad-row-pinout).
 
-| Pad | Signal | Note |
-|---|---|---|
-| 1 | 3V3 | power, passes through every module |
-| 2 | GND | ground, passes through every module |
-| 3 | CLK | common clock (74HC165 `CP`) |
-| 4 | LOAD | common latch (74HC165 `/PL`) |
-| 5 | DATA | left "CTRL" row: `Q7` output toward the master · right "NEXT" row: `DS` input from the next module |
-
-Between adjacent modules the five pads are connected **1:1**: the NEXT row of module n → the CTRL row of module n+1, signal to signal in the same order. There is no crossover; the DATA direction follows from the roles of the two rows.
+Each hop uses **five conductors on v1 or sensor-only v2** and **seven on v2 with LEDs** within each rank. Match the pad numbers from one node's NEXT row to the following node's CTRL row. In a sensor-only v2 build wire pads 1, 4, 5, 6, and 7. In a v2 LED build, keep the 5 V segments separate at rank boundaries and provide each rank with its own protected feed. See the [power wiring](03-electronics.md#power) and [revision record](../hardware/VERSIONS.md).
 
 ```mermaid
 flowchart LR
-    ESP32 -->|"5 wires<br/>47–100 Ω on the CLK and LOAD lines"| A["Module 1 · CTRL"]
+    ESP32 -->|"Sensing wires<br/>100 Ω on each of CLK and LOAD at ESP32"| A["Module 1 · CTRL"]
     A2["Module 1 · NEXT"] --> B["Module 2 · CTRL"]
     B2["Module 2 · NEXT"] --> C["… · CTRL"]
     C2["… · NEXT"] --> H["Module 64 · CTRL"]
@@ -83,17 +84,17 @@ flowchart LR
 
 Procedure:
 
-1. **Cut the wires to length:** 5 wires per link, each wire's length ≈ the square pitch + 2–3 cm allowance; a little more for the row-change (turn) links. An 8×8 board needs 63 links × 5 wires ≈ 12 m of wire (AWG 24–26). **Use a separate color per signal**; troubleshooting depends on it.
-2. **Solder row by row, in a serpentine:** the modules of row 1 left to right, row 2 right to left, and so on; the chain snakes (this is the firmware default: `NODE_SERPENTINE = True`). Always from the NEXT row of module n to the CTRL row of module n+1, 5 pads 1:1.
-3. **Continuity check after every row:** with a multimeter verify that 3V3, GND, CLK, and LOAD run through the whole row, that DATA is continuous between neighbors, and that there is no short between 3V3 and GND. Measured row by row, a fault narrows down to eight modules; hunting for it in the finished 64-module chain is far more painful.
-4. **ESP32 → CTRL row of module 1** with five wires (a longer run is allowed). Place the 47–100 Ω series resistors in the CLK and LOAD lines at the **ESP32 end**. For long runs, twist the CLK with a spare GND wire.
+1. **Cut the wires to length.** Allow one square pitch plus 2–3 cm of slack per conductor, and a little more for the turns between rows. Use AWG 24–26 wire and a separate color per signal.
+2. **Solder in a serpentine.** Run the first row left to right, the next right to left, and repeat (`NODE_SERPENTINE = True`).
+3. **Check continuity after each row with power off.** Verify that 3V3, GND, CLK, and LOAD reach every node, DATA is continuous between neighbors, and 3V3 is clear of GND. On a v2 LED build, check the LEDDATA hops, verify that 5 V is clear of 3V3 and GND, and check isolation between rank feeds with the feeds disconnected.
+4. **Connect the five sensing wires from the ESP32 to node 1's CTRL row.** Both revisions require two 100 Ω series resistors, one on CLK and one on LOAD, at the **ESP32 end**. For long runs, twist CLK with a spare GND wire. On a v2 LED build, connect LEDDATA from the 5 V-powered master-side buffer to node 1's CTRL row.
 5. **The NEXT row of the last (64th) module stays open.** The 100 k pull-down resistor built into the module terminates the `DS` input; no termination wire or jumper is needed.
 
 On the full ~4 m soldered chain, run SPI at 1 MHz; if it is unstable, drop back to 250–500 kHz. Never go above 4 MHz (see [firmware](06-firmware.md)).
 
 ### ESP32 wiring
 
-ESP32 DevKitC wiring (the defaults of [`firmware/config.py`](../firmware/config.py)):
+Select `BOARD = "esp32-devkitc"` in `firmware/config.py` for the GPIOs below. For other controller profiles, see [firmware/config.py](../firmware/config.py).
 
 | ESP32 pin | Function |
 |---|---|
@@ -101,11 +102,13 @@ ESP32 DevKitC wiring (the defaults of [`firmware/config.py`](../firmware/config.
 | GPIO19 | MISO ← DATA from the CTRL row of module 1 (74HC165 `Q7`) |
 | GPIO5 | LOAD (`/PL`) → every module |
 | GPIO23 | MOSI; not used by the chain, but must be allocated for hardware SPI |
-| 3V3, GND | power for the chain |
+| 3V3, GND | sensing supply and common ground |
 
 ## First power-up and setting up the mapping
 
-1. **Firmware:** MicroPython ≥ 1.22 on the ESP32, then copy `main.py`, `config.py`, and the `lib/` directory over (e.g., `mpremote cp main.py config.py :` and `mpremote cp -r lib :`, or Thonny). On the host, the tests can be run beforehand: `cd firmware && python3 -m unittest discover -s tests` (41 tests). Keep `CHAIN_MODE = "node"` in `config.py` (this is the default); for a board that is not 8×8, set `NODE_ROWS` / `NODE_COLS`; the firmware handles any rows×columns size without new hardware.
+For v2 with LEDs, verify the protected 5 V feeds and the hardware thermal cutoff before powering the LEDs in a closed board. The closed-cavity thermal budget remains open. See [power](03-electronics.md#power) and the [pre-manufacture review](../hardware/VERSIONS.md#pre-manufacture-review-2026-12-05).
+
+1. **Firmware:** install MicroPython ≥ 1.22, set `CHAIN_MODE = "node"` and select `NODE_HW_REV = 1` for v1 (the default) or `2` for v2. Set `NODE_ROWS` and `NODE_COLS` if the board differs from 8×8. Upload `main.py`, `config.py`, and `lib/` as described in the [firmware guide](06-firmware.md).
 2. **Start the monitor:** `python3 tools/monitor.py /dev/tty.usbserial-0001 115200` (substitute the port as appropriate; see [`tools/monitor.py`](../tools/monitor.py)). After power-up a `{"ev": "boot", ...}` JSON line arrives; with an empty board the `board is not in the start position` warning is normal.
 3. **SPI check (R4):** if the image read appears "rotated" by one bit (every square shifted by one along the chain), the documented fallback is switching SPI mode 2 → mode 0: set `SPI_POLARITY = 0` in `config.py`, and keep `SPI_BAUD` ≤ 2 MHz.
 4. **Tuning the mapping:** place **a single** piece on a known square (e.g., a1) and type the `raw` command into the monitor; you get an ASCII board of the raw occupancy. Set the node flags in [`firmware/config.py`](../firmware/config.py) according to what you see:
@@ -116,7 +119,7 @@ ESP32 DevKitC wiring (the defaults of [`firmware/config.py`](../firmware/config.
    | Columns mirrored: shows up on h1 instead of a1 | `NODE_FIRST_IS_FILE_H` |
    | Every second row mirrored | toggle `NODE_SERPENTINE` (default `True`, serpentine wiring) |
 
-   The defaults (`NODE_SERPENTINE = True`, `NODES_FROM_RANK8 = False`, `NODE_FIRST_IS_FILE_H = False`) hold for the case where module 1, connected to the ESP32, sits under square a1, the chain runs along rank 1 toward the h-file, then snakes upward, reversing direction on each rank.
+   For a chain starting at a1 and running toward the h-file, set `NODE_SERPENTINE = True`, `NODES_FROM_RANK8 = False`, and `NODE_FIRST_IS_FILE_H = False`. The checked-in configuration starts on rank 8.
 5. **Square-by-square check:** walk a magnetic piece across all 64 squares; `raw` must show occupancy on every square. For a missing ("dead") square, suspect layer thickness, hidden metal, a cold solder joint in the chain (continuity check!), or sensor unit-to-unit spread (R3: the switching threshold varies between 1.5 and 4.8 mT, so a good result measured on a few sensors does not justify relaxing the design rules).
 6. **Start-position detection:** set up the full start position. With the `AUTO_NEWGAME` setting the firmware recognizes it (`newgame` event), and from then on every move produces a `move` event with `uci` + `fen` fields. Expected latency: in the worst case ~200 ms until detection (sensor sampling ~75 ms + 125 ms debounce), plus 300 ms settle time until the move is committed (`COMMIT_DELAY_MS`).
 7. **Console commands** from the monitor: `fen`, `board`, `raw`, `undo`, `sync`, `reset`, `promote <qrbn>` (pawn promotion defaults to the queen).

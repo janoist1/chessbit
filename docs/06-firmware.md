@@ -1,8 +1,8 @@
 # Firmware
 
-The chessbit firmware runs under MicroPython on the ESP32: it reads the 74HC165 chain at 50 Hz, debounces it, reconstructs chess moves from changes in square occupancy, and writes JSON-line events to the USB serial console — the same console accepts single-line text commands. The chain can be built from two kinds of hardware: per-square **node modules** (the default build) or 8-square **strips** — the `CHAIN_MODE` setting selects between them, and everything else (protocol, commands, events) is identical. This document covers installation, the settings in [config.py](../firmware/config.py), the full serial protocol, and the behavior of move detection.
+The chessbit firmware runs under MicroPython on the ESP32. It reads the 74HC165 chain at 50 Hz, debounces the readings, reconstructs moves from changes in square occupancy, and writes JSON-line events over USB serial. `CHAIN_MODE` selects per-square nodes or 8-square strips. In node mode, `NODE_HW_REV` selects v1 or v2. v2 adds chain health reporting through its marker bit, including on sensor-only builds.
 
-For the hardware side, see [04-pcb.md](04-pcb.md); for the background of the electrical decisions, see [hardware/DECISIONS.md](../hardware/DECISIONS.md).
+See [electronics and wiring](03-electronics.md) and the [revision record](../hardware/VERSIONS.md).
 
 ## Installing MicroPython on the ESP32
 
@@ -39,18 +39,21 @@ Every tunable value lives in [firmware/config.py](../firmware/config.py) — adj
 | Setting | Default | What it does |
 |---|---|---|
 | `CHAIN_MODE` | `"node"` | `"node"`: chain of per-square node modules, joined with soldered wires (the default build); `"strip"`: 8-square strips |
+| `NODE_HW_REV` | `1` | `1` for node v1, `2` for node v2, including sensor-only v2. Strip mode ignores this setting. |
+| `NODES_WIRED` | `32` | Physical count for the v1 bench tools. Set it to the number of v1 nodes you wired. v2 diagnostics count marker replies. |
 | `NODE_ROWS` / `NODE_COLS` | `8` / `8` | node mode: board size in modules (rows × columns) — any size (6×6, 10×10) works with no new hardware |
 | `NODE_SERPENTINE` | `True` | node mode: every second row is wired in reverse file order (the chain snakes) |
-| `NODES_FROM_RANK8` | `False` | node mode: `True` if the row of module #1 (the one wired to the ESP32) is rank 8, not rank 1 |
+| `NODES_FROM_RANK8` | `True` | node mode: `True` if node 1 is on rank 8 |
 | `NODE_FIRST_IS_FILE_H` | `False` | node mode: `True` if module #1 sits at the h-file end of its own row |
 | `NUM_STRIPS` | `8` | strip mode: number of 8-square strips in the chain (8 on a standard board) |
 | `STRIPS_FROM_RANK8` | `False` | strip mode: `True` if strip #1 (the one closest to the ESP32) is under rank 8, not rank 1 |
 | `BIT0_IS_FILE_H` | `True` | strip mode: the register's `D0` input sits on the h-file side — on the strip v1 PCB this is the default case if J1 is on the a-file side |
 | `SERPENTINE` | `False` | strip mode: `True` if every second strip is mounted rotated by 180° (the chain snakes) |
-| `PIN_SCK` | `18` | CLK to every module/strip (74HC165 `CP`); 47–100 Ω series resistor at the ESP32 end |
-| `PIN_MISO` | `19` | DATA — from the CTRL pad row of module #1 in node mode, from J1 of strip #1 in strip mode (74HC165 `Q7`) |
-| `PIN_MOSI` | `23` | not used by the chain, but must be assigned for hardware SPI |
-| `PIN_LOAD` | `5` | LOAD to every module/strip (74HC165 `/PL`); 47–100 Ω series resistor |
+| `BOARD` | `"ttgo-t7-v14"` | ESP32 pin profile. Select `"esp32-devkitc"` for the DevKitC wiring table. |
+| `PIN_SCK` | `22` | CLK to every 74HC165 `CP`. Fit a 100 Ω series resistor at the ESP32 end. |
+| `PIN_MISO` | `25` | DATA from the first node's CTRL row or the first strip's J1 (74HC165 `Q7`) |
+| `PIN_MOSI` | `23` | Assign for hardware SPI. Leave it unwired to the chain. |
+| `PIN_LOAD` | `21` | LOAD to every 74HC165 `/PL`. Fit a 100 Ω series resistor at the ESP32 end. |
 | `SPI_BAUD` | `1_000_000` | 1 MHz; on multi-meter cabling or a wired chain never go above 4 MHz — if the soldered chain is unstable, drop back to 250–500 kHz |
 | `SPI_POLARITY` / `SPI_PHASE` | `1` / `0` | SPI mode 2 — samples the loaded Q7 bit before the first shift edge; if you see a one-bit rotation, the documented fallback is mode 0 at ≤ 2 MHz (R4) |
 | `USE_SOFT_SPI` | `False` | `True` → `machine.SoftSPI` on arbitrary pins (slower) |
@@ -62,7 +65,22 @@ Every tunable value lives in [firmware/config.py](../firmware/config.py) — adj
 | `AUTO_NEWGAME` | `True` | when the physical position returns to the start position, the game restarts automatically |
 | `VERBOSE_EVENTS` | `False` | `True` → the raw `lift`/`place` events are also emitted as JSON |
 
-In node mode the chain delivers **one byte** per module (only bit 7 — the `D7` bit, shifted out first — carries sensor data; the rest read 0): the 64 bytes of an 8×8 board shift in ~0.5 ms at 1 MHz. In strip mode 8 bytes arrive, with all 8 bits used (~64 µs). Both fit comfortably within the 50 Hz scan cycle; the mapping is done by the `build_node_map` / `build_square_map` functions in [`lib/board_state.py`](../firmware/lib/board_state.py).
+### Node byte format and chain length
+
+Both revisions deliver one byte per node. Bit 7 is the active-low sensor on `D7` and shifts out first. On v1, D0–D6 are grounded. On v2, D0 is tied to 3V3, so every live node sets bit 0 as a marker. The table shows raw bytes before applying `INVERT_BITS`.
+
+| Reading | Node v1 (`NODE_HW_REV = 1`) | Node v2 (`NODE_HW_REV = 2`) |
+|---|---|---|
+| Empty square | `0x80` | `0x81` |
+| Piece present | `0x00` | `0x01` |
+| Dead, unpowered, unclocked, or missing reply | `0x00` (same as piece present) | `0x00` (marker absent) |
+| Stuck-high read | `0xFF` | `0xFF` (excluded from the marker count) |
+
+**v2:** Count replies with bit 0 set, excluding `0xFF`, to measure the responding chain length even when pieces are on the board. A dead or missing reply reduces that count and leaves its position in the frame blank. The firmware keeps the configured square map and reports the count in `chain` events.
+
+**v1:** A zero can be an occupied square, a dead node, or the tail after the last node. An arbitrary frame cannot determine the chain length. Set `NODES_WIRED` for v1 bench diagnostics. With the magnets removed, the bench tools can estimate the length from the last nonzero reply. See [tools/chessbit.py](../tools/chessbit.py).
+
+An 8×8 node frame is 64 bytes and takes about 0.5 ms at 1 MHz. Strip mode reads eight bytes with all eight bits used for sensors (about 64 µs). Both fit within the 50 Hz scan cycle. See the [square mapping and node decoder](../firmware/lib/board_state.py).
 
 ## Serial JSON protocol — reference
 
@@ -75,6 +93,12 @@ Outbound, every event is a single line of JSON with an `ev` key. Inbound, comman
 ```json
 {"ev": "boot", "occupied": 32}
 {"ev": "boot", "warning": "board is not in the start position", "occupied": 31}
+```
+
+**`chain`** — in v2 node mode, at startup and when chain health changes. `live_nodes` counts marker replies, `dead_or_missing_nodes` counts positions with neither a marker nor a stuck-high byte, and `not_shifting_nodes` counts `0xFF` bytes.
+
+```json
+{"ev": "chain", "live_nodes": 62, "dead_or_missing_nodes": 1, "not_shifting_nodes": 1}
 ```
 
 **`move`** — a committed move. `uci`: the move in UCI (with a `q/r/b/n` suffix for promotion); `color`: the side moving (`w`/`b`); `piece`: the FEN letter of the moving piece; `capture`: the FEN letter of the captured piece, or `null`; `flags`: a list whose possible elements are `castle`, `en_passant`, `promotion_assumed_queen`, `geometry_suspect` (the move is geometrically suspicious, e.g. a slid piece); `fen`: the position after the move.
@@ -203,7 +227,7 @@ cd firmware
 python3 -m unittest discover -s tests
 ```
 
-Expected result: `Ran 41 tests ... OK`. Always run this before uploading after changing `config.py` or `lib/`.
+Expect 50 passing tests, covering both node revisions. Run the tests before uploading changes to `config.py` or `lib/`.
 
 ## Simulation without hardware
 
@@ -226,14 +250,14 @@ The [Makefile](../Makefile) in the repo root drives generation, checking, and si
 
 | Command | What it does |
 |---|---|
-| `make test` | Firmware unit tests (41) |
+| `make test` | Firmware unit tests (50) |
 | `make sim` / `sim-strip` / `sim-promo` | Simulation of the full chain |
-| `make pcb` | Regenerate both PCBs (node 24 mm, strip 50 mm) |
-| `make drc` / `drc-all` | DRC on the two boards / on every size and pitch variant |
-| `make erc` | ERC on both schematics |
+| `make pcb` | Regenerate node v1 (24 mm), node v2 (20 mm), and the strip (50 mm pitch) |
+| `make drc` / `drc-all` | DRC on the three default layouts / across v1 node sizes and strip pitches |
+| `make erc` | ERC on all three schematics |
 | `make netcheck` | Pad-level netlist match check, schematic↔PCB |
-| `make gerbers` | Manufacturing Gerbers + ZIP for both boards |
-| `make renders` | Top-view PNG of both boards |
+| `make gerbers` | Manufacturing Gerbers and ZIPs for node v1 and the strip |
+| `make renders` | PCB renders for node v1 and the strip |
 | `make status` | Overview: where each file (PCB, schematic, Gerber, render, doc) is and when it was last updated |
 | `make all` | `pcb + drc + erc + netcheck + test + sim` in one go, with a status overview at the end |
 | `make clean` | Delete generated Gerbers, ZIPs, and reports |

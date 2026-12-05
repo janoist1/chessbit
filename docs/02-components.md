@@ -1,24 +1,35 @@
 # Bill of materials and sourcing
 
-The primary chessbit build is the per-square **node module**: under every square sits a 24×24 mm "chessbit node" PCB, and the modules are chained together with soldered wires — there are no connectors. The 8-square **sensor strip** remains a documented alternative for larger production runs; the two are protocol-compatible (from the chain's point of view a strip is just one byte with all 8 bits used), so at the hardware level a mixed chain can even be built. The machine-readable source is [`hardware/bom.csv`](../hardware/bom.csv) — its `Build` column says whether an item is needed for the `node` build, the `strip` build, or both (`both`). The rationale for the decisions is in the [decision log](../hardware/DECISIONS.md), and the installation procedure is in the [assembly guide](05-assembly.md).
+The primary build uses one soldered **chessbit node** per square. Choose v2 for a new build because its marker bit identifies live nodes. Choose v1 if you already have the boards or want the design proven in fabrication and bring-up. The 8-square **sensor strip** remains an alternative for larger production runs. The `node` rows in [hardware/bom.csv](../hardware/bom.csv) describe v1. Use the shared parts and the revision-specific rows below for v2. See the [revision record](../hardware/VERSIONS.md) and [assembly guide](05-assembly.md).
 
-## BOM — node build (primary)
+## BOM — shared by node v1 and v2
 
 Unit prices at 100-piece LCSC quantities, snapshot of 2026-07-23 (see the [ordering tips](#ordering-tips-pitfalls)). Quantities are for a full 8×8 board = 64 modules.
 
 | Ref | Qty/module | Qty/board | Part | Package | Type (MPN) | LCSC | Unit price (USD) | Note |
 |---|---|---|---|---|---|---|---|---|
 | U1 | 1 | 64 | Hall switch, omnipolar, push-pull | SOT-23 | DRV5032FADBZR | C140921 | 0.18 | Active-low output on a magnetic field; order ~70 pcs to cover spares |
-| U2 | 1 | 64 | 8-bit PISO shift register | SOIC-16 | 74HC165D,653 (Nexperia) | C5613 | 0.06 | Only the D7 input is used; D0–D6 and CE are tied to GND on the PCB; JLCPCB "basic" part, no reel fee |
+| U2 | 1 | 64 | 8-bit PISO shift register | SOIC-16 | 74HC165D,653 (Nexperia) | C5613 | 0.06 | D7 reads the sensor on both. D0 is grounded on v1 and tied to 3V3 as the marker on v2. D1–D6 and CE are grounded on both. |
 | C1–C2 | 2 | 128 | 100 nF X7R 16 V | 0603 | CL10B104KB8NNNC | C1591 | 0.004 | Decoupling at the sensor and register VCC pins |
-| C3 | 1 | 64 | 1 µF X5R 10 V | 0603 | CL10A105KP8NNNC | C15849 | 0.006 | Per-module bulk capacitor for the sensor's sampling current spikes |
+| C3 | 1 | 64 | 1 µF X5R 50 V | 0603 | CGA0603X5R105K500JT | C6119852 | 0.006 | Bulk decoupling. This is the v1 part in hand. CL10A105KP8NNNC (10 V, C15849) is an alternate. |
 | R1 | 1 | 64 | 100 kΩ 1% | 0603 | 0603WAF1003T5E | C25803 | 0.002 | Pull-down resistor on the DS (DATA_IN) line — this way the last module needs no termination |
-| J1–J2 | 2 | – | 5-position solder pad row, 2.54 mm | THT | – | – | 0 | Bare pads for the soldered wires; optionally a 1×5 pin header can be soldered into the same pads |
-| H1–H2 | 2 | 128 | M2 mounting hole | 2.2 mm PTH | – | – | 0 | **NYLON screw** or foam tape — a steel screw next to the sensor distorts the field |
-| PCB | 1 | 64 | chessbit node v1, 2-layer FR4, 1.6 mm, HASL | 24×24 mm | – | – | ~0.10 | JLCPCB, ~70 pcs panelized; a single PCB design for every board size |
-| Wire | – | ~12 m | Hookup wire AWG 24–26, in 5 colors | – | – | – | ~5.00 (total) | 63 links × 5 conductors × ~square-pitch length + slack; on long runs twist CLK together with a spare GND conductor |
 
 There is **no** pull-up resistor on the sensor outputs: the push-pull CMOS output of the DRV5032FA drives the D7 input of the 74HC165 directly (point D4 of the decision log). The node PCB does not even have a pull-up option — for an open-collector sensor, use the strip variant (see [alternatives](#alternatives)).
+
+## BOM — revision-specific node items
+
+| Item | v1 | v2 |
+|---|---|---|
+| Bare PCB | 24 × 24 mm, 2-layer FR4, 1.6 mm, HASL | 20 × 20 mm, 2-layer FR4 |
+| J1–J2 solder pad rows | Two 5-position rows at 2.54 mm | Two 7-position rows at 2.54 mm |
+| Mounting | Two M2 holes (2.2 mm PTH) for nylon screws, or foam tape | No mounting holes. Use 1 mm double-sided foam tape. |
+| D1 addressable RGB LED | Absent | One optional WS2812B 5050 per square |
+| C4 LED decoupling | Absent | One 100 nF 0603 capacitor per node on the LED rail |
+| JP1 LED data bypass | Absent | Solder bridge when D1 is unpopulated |
+| 5 V LED supply and data | No 5 V rail or LED data | LED builds need a separate 5 V supply with a protected feed per rank and a 5 V-powered 74HCT data buffer at the ESP32. See [electronics](03-electronics.md#power). |
+| Hookup wire | Five conductors per hop | Seven conductors per hop with LEDs, five for sensor-only builds |
+
+Use the same v2 PCB for both builds. For sensor-only assembly, leave D1 unpopulated, bridge `JP1` so LED data passes through, and omit the 5 V and LEDDATA conductors. **Never mix v1 and v2 nodes in one chain.** Check [both pinouts](03-electronics.md#pad-row-pinout) before preparing the wire bundles.
 
 ## BOM — strip build (alternative)
 
@@ -39,11 +50,12 @@ For larger production runs or to minimize assembly work: one 8-square strip per 
 
 | Ref | Qty/board | Part | Type | Unit price (USD) | Note |
 |---|---|---|---|---|---|
-| MCU | 1 | ESP32 DevKitC (WROOM-32) | devkit | 4.00 | MicroPython ≥ 1.22; 47–100 Ω series resistor on the CLK and LOAD lines at the ESP32 end |
-| Magnet | 32 + 8 spare | NdFeB disc 8×3 mm, N42/N45, axial | S-08-03-N (supermagnete) | ~0.40 | HU: MagnetPlanet.hu / Neomagnet.hu ~91–119 HUF each; 6×3 N42 for squares ≤45 mm; 10×3 N42 or a milled pocket for pieces with a base >10 mm — see [assembly](05-assembly.md#thick-board-rule) |
+| MCU | 1 | ESP32 DevKitC (WROOM-32) | devkit | 4.00 | MicroPython ≥ 1.22 |
+| Source resistors | 2 | 100 Ω series resistor | Match the ESP32 wiring harness | – | One each on CLK and LOAD, at the ESP32 end |
+| Magnet | 32 + 8 spare | NdFeB disc 8×3 mm, N42/N45, axial | S-08-03-N (supermagnete) | ~0.40 | Use the [magnet sizing rules](05-assembly.md#thick-board-rule) and check crosstalk at the actual square pitch. |
 | Carrier | 1 | MDF/plywood, 4–6 mm | – | TODO | Cut to size for the cavity under the board; modules/strips fixed at the exact square pitch, 1 mm foam tape to the underside of the board |
 
-## Cost estimate — node build, full 8×8 board
+## Cost estimate — v1 node build, full 8×8 board
 
 | Item | Quantity | Cost (USD) |
 |---|---|---|
@@ -57,11 +69,13 @@ For larger production runs or to minimize assembly work: one 8-square strip per 
 
 The HUF value is an approximation at about 350 HUF/USD. The total above comes from the 100-piece LCSC list prices; including shipping, minimum order quantities, and a reject reserve, it is worth budgeting **~0.55 USD of parts cost per module** (~35 USD for 64 modules) — with this conservative margin the whole board comes to **~67 USD ≈ 23–24 thousand HUF**. Buying the magnets from a Hungarian shop makes that item cheaper: 40 pcs × 91–119 HUF ≈ 3,600–4,800 HUF.
 
+For v2, quote the 20 × 20 mm panel and its stencil separately. For an LED build, also budget for D1, C4, the two extra conductors per hop, the protected 5 V feeds, and the master-side buffer and thermal cutoff.
+
 For comparison, the strip alternative: ~14 USD of strip parts + ~14 USD of PCBs (10 pcs) + ~4.5 USD of cable + the common items ≈ **~52 USD**. The two builds are therefore of the same order of cost — the node build pays for its single PCB design that fits every board size and its soldered (more reliable in the long run) connections with more manual work. We examined and rejected the idea of a per-row "sub-master" collector module: it would save only ~4 USD per board (a 74HC165 costs 0.06 USD) while introducing a second module type and star-point cabling.
 
 ## Sourcing
 
-- **LCSC + JLCPCB** — all electronic components and the PCB in one order. From the second board onward, JLCPCB Economic PCBA is also worth it for the SMT side (decision D7); backup manufacturer: PCBWay.
+- **LCSC + JLCPCB** — source parts and order bare node panels for hand assembly (decision D7). PCBWay is the backup fabricator. See the [PCB guide](04-pcb.md).
 - **Magnets, Hungarian sources:** [MagnetPlanet.hu](https://magnetplanet.hu), [Neomagnet.hu](https://neomagnet.hu), [Borsmagnet.hu](https://borsmagnet.hu) — 8×3 mm N42 discs at about 91–119 HUF each.
 - **Magnets, foreign source:** [supermagnete.de](https://www.supermagnete.de) S-08-03-N (N45 — where available, the N45 is the one to buy).
 - **ESP32 DevKitC:** any distributor (~4 USD); the DevKitC variant with the WROOM-32 module.
@@ -71,8 +85,8 @@ For comparison, the strip alternative: ~14 USD of strip parts + ~14 USD of PCBs 
 1. **DRV5032 variant suffix.** The full order number is **DRV5032FADBZR** — the "FA" is what matters: omnipolar, push-pull, SOT-23. The **DU** variant recommended in earlier projects is unipolar in SOT-23 (it switches on the south pole only), which would bring back the magnet-polarity discipline that killed the A3144 builds; and the faster **DG** exists only in an X2SON package. Order FA only.
 2. **S6B vs. S5B connector trap — now affects only the strip alternative.** The node module has no connector: the wires go directly onto the solder pad rows. If you do build a strip, though: you need the **6-pin**, side-entry **S6B**-XH-A(LF)(SN). The code C263757 is the **5-pin S5B** — do not order that one. When ordering, check the LCSC code (C160404) and the manufacturer part number together.
 3. **Re-check LCSC codes and prices (risk R9).** Every LCSC code, price, and stock figure listed here is a snapshot of 2026-07-23. Before ordering, check code by code that the code still denotes the same part and that the price/stock is right. Treat the magnet grade (N42/N45) with some reserve as well: cheap shops tend to overstate it.
-4. **PCB parameters.** *Node:* 24×24 mm, 2-layer FR4, 1.6 mm, HASL, ~70 pcs panelized (~0.10 USD each); with a small, compact board there is no warp or aspect-ratio risk, and the DRC-checked Gerbers are ready: [`hardware/kicad/sensor-node/sensor-node-24mm-gerbers.zip`](../hardware/kicad/sensor-node/sensor-node-24mm-gerbers.zip). *Strip:* 2-layer FR4, **1.6 mm** (not thinner — because of the warp of the long strip), HASL, 10 pcs per pitch variant; at the 57 mm pitch the ~460 mm long strip has an aspect ratio of ~18:1 (460×26 mm), so JLCPCB's engineering review may reject the order (risk R6) — the pre-priced fallback plan is the 230 mm half-strip.
-5. **Wire and cable.** *Node:* AWG 24–26 hookup wire in **5 separate colors** (one color per signal — soldering debug depends on it), about 12 m in total for an 8×8 board. *Strip:* straight, 1:1 wired (same-direction), pre-assembled 6P XH cables are needed everywhere — the J1 and J2 pinouts are identical, so no crossover is required.
+4. **PCB parameters.** Use the [PCB guide](04-pcb.md) to select the node generator, Gerbers, and panel stencil for your revision. The strip still needs a Gerber set per square pitch and may require a manual review of its aspect ratio (R6).
+5. **Wire and cable.** For nodes, use AWG 24–26 hookup wire, one color per signal. Budget 63 hops on an 8×8 board, each about one square pitch plus slack. For strips, order straight, preassembled 6P XH cables.
 
 ## Alternatives
 

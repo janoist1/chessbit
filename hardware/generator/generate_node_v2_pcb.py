@@ -42,6 +42,8 @@ SENSOR_PINOUTS = {
     "drv5032-sot23": {"vcc": "1", "out": "2", "gnd": "3"},
 }
 
+PROJECT_URL = "chessbit.dev"
+
 SIG_W = 0.30
 PWR_W = 0.50
 VIA_D = 0.4
@@ -550,6 +552,11 @@ class Gen:
                       size=0.8, rot=90, char_width=0.65)
 
         self.btext("chessbit", c - 0.4, c - 3.55, size=1.8, thick=0.22)
+        # Domain under the wordmark, in the gap between it and the
+        # node-number box.  The front is taken up by the pad labels and the
+        # chain-direction markings, and the back is the face you see once the
+        # node is mounted under the carrier panel.
+        self.btext(PROJECT_URL, c, c - 0.65, size=0.9)
         self.btext("chessbit node v2.0", c, c + 8.2, size=0.93)
         self.btext("node #", c + 0.56, c + 1.6, size=0.9)
         corners = [(c - 2.8, c + 2.6), (c + 2.8, c + 2.6),
